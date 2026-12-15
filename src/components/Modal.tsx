@@ -49,7 +49,7 @@ export function Modal({
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}
-        className="clay w-full max-w-md rounded-b-none p-5 outline-none backdrop-blur-sm sm:rounded-b-[1.5rem]"
+        className="clay w-full max-w-md rounded-b-none p-5 outline-none sm:rounded-b-[1.25rem]"
       >
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-semibold">{title}</h2>

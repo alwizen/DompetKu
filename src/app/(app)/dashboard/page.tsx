@@ -164,7 +164,7 @@ export default function DashboardPage() {
           <section className="grid grid-cols-2 gap-3">
             <Link
               href="/debts"
-              className="card p-4 transition-shadow hover:shadow-[var(--neu-in)]"
+              className="card p-4 transition-colors hover:bg-[var(--surface-2)]"
             >
               <p className="text-xs font-medium muted">Hutang saya</p>
               <p className="mt-1 text-lg font-bold tabular text-[var(--amber)]">
@@ -176,7 +176,7 @@ export default function DashboardPage() {
             </Link>
             <Link
               href="/debts"
-              className="card p-4 transition-shadow hover:shadow-[var(--neu-in)]"
+              className="card p-4 transition-colors hover:bg-[var(--surface-2)]"
             >
               <p className="text-xs font-medium muted">Piutang saya</p>
               <p className="mt-1 text-lg font-bold tabular text-[var(--sky)]">

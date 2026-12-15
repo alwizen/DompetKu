@@ -36,7 +36,7 @@ export default function LoginPage() {
       <div className="fixed right-4 top-4 z-10">
         <ThemeToggle />
       </div>
-      <section className="clay-brand m-6 hidden flex-col justify-between rounded-[2rem] p-12 text-white lg:flex">
+      <section className="clay-brand m-6 hidden flex-col justify-between rounded-[1.25rem] p-12 text-white lg:flex">
         <div className="flex items-center gap-3">
           <span className="grid size-11 place-items-center rounded-xl bg-white/15">
             <WalletIcon className="size-6" />
@@ -53,7 +53,7 @@ export default function LoginPage() {
             saldo kapan saja. Ringan, cepat, dan bisa dipasang seperti aplikasi.
           </p>
 
-          <div className="mt-8 rounded-[1.5rem] bg-white/10 p-5 backdrop-blur-sm shadow-[inset_1px_1px_2px_rgba(255,255,255,0.25),inset_-2px_-2px_6px_rgba(0,0,0,0.15)]">
+          <div className="mt-8 rounded-[1.25rem] bg-white/10 p-5">
             <p className="text-sm text-white/75">Saldo bulan ini</p>
             <p className="mt-1 text-3xl font-bold tabular">Rp 3.240.000</p>
             <div className="mt-4 flex gap-3 text-sm">
@@ -91,7 +91,7 @@ export default function LoginPage() {
           {error && (
             <p
               role="alert"
-              className="mt-5 rounded-xl bg-[var(--danger-soft)] px-4 py-3 text-sm text-[var(--danger)] shadow-[var(--neu-in)]"
+              className="mt-5 rounded-xl bg-[var(--danger-soft)] px-4 py-3 text-sm text-[var(--danger)]"
             >
               {error}
             </p>

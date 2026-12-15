@@ -27,7 +27,7 @@ export function AppShell({
 
   return (
     <div className="min-h-screen lg:flex">
-      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-[var(--surface)] px-4 py-6 lg:shadow-[6px_0_24px_-18px_rgba(0,0,0,0.45)]">
+      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-[var(--surface)] px-4 py-6 lg:border-r lg:border-[var(--border)]">
         <Link href="/dashboard" className="flex items-center gap-3 px-2">
           <span className="clay-badge size-10">
             <WalletIcon className="size-5" />
@@ -67,7 +67,7 @@ export function AppShell({
       </aside>
 
       <div className="flex-1 lg:ml-64">
-        <header className="lg:hidden sticky top-0 z-20 flex items-center justify-between bg-[var(--bg)]/85 px-4 py-3 backdrop-blur shadow-[0_8px_20px_-16px_rgba(0,0,0,0.5)]">
+        <header className="lg:hidden sticky top-0 z-20 flex items-center justify-between bg-[var(--surface)]/95 px-4 py-3 backdrop-blur border-b border-[var(--border)]">
           <Link href="/dashboard" className="flex items-center gap-2">
             <span className="clay-badge size-8">
               <WalletIcon className="size-4" />
@@ -94,7 +94,7 @@ export function AppShell({
       </div>
 
       <nav
-        className="lg:hidden fixed inset-x-0 bottom-0 z-20 bg-[var(--surface)]/95 backdrop-blur shadow-[0_-8px_24px_-16px_rgba(0,0,0,0.5)]"
+        className="lg:hidden fixed inset-x-0 bottom-0 z-20 bg-[var(--surface)]/95 backdrop-blur border-t border-[var(--border)]"
         aria-label="Navigasi utama"
       >
         <div className="mx-auto grid max-w-md grid-cols-4 px-3 py-1">
