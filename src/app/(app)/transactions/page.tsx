@@ -19,7 +19,7 @@ import {
   type ExportRange,
 } from "@/lib/export";
 import { parseTransactionRows } from "@/lib/csv";
-import type { Transaction, TxType, Category } from "@/lib/types";
+import type { Transaction, TxType, Category, Account } from "@/lib/types";
 import { Modal } from "@/components/Modal";
 import { ManageCategoriesModal } from "@/components/ManageCategoriesModal";
 import { RecurringCard } from "@/components/RecurringCard";
@@ -36,6 +36,7 @@ interface FormState {
   category: string;
   note: string;
   occurred_on: string;
+  account_id: string;
 }
 
 const emptyForm = (): FormState => ({
@@ -45,10 +46,12 @@ const emptyForm = (): FormState => ({
   category: EXPENSE_CATEGORIES[0],
   note: "",
   occurred_on: todayISO(),
+  account_id: "",
 });
 
 export default function TransactionsPage() {
   const [txs, setTxs] = useState<Transaction[]>([]);
+  const [accounts, setAccounts] = useState<Account[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
@@ -74,18 +77,22 @@ export default function TransactionsPage() {
   const load = useCallback(async () => {
     const supabase = createClient();
     await runRecurring(supabase);
-    const { data, error } = await supabase
-      .from("transactions")
-      .select("*")
-      .order("occurred_on", { ascending: false })
-      .order("created_at", { ascending: false });
-    if (error) {
+    const [txRes, accRes] = await Promise.all([
+      supabase
+        .from("transactions")
+        .select("*")
+        .order("occurred_on", { ascending: false })
+        .order("created_at", { ascending: false }),
+      supabase.from("accounts").select("*").order("created_at", { ascending: true }),
+    ]);
+    if (txRes.error) {
       setError("Gagal memuat transaksi.");
       setLoading(false);
       return;
     }
     setError(null);
-    setTxs(data ?? []);
+    setTxs(txRes.data ?? []);
+    setAccounts(accRes.data ?? []);
     setLoading(false);
   }, []);
 
@@ -176,6 +183,7 @@ export default function TransactionsPage() {
       category: t.category,
       note: t.note ?? "",
       occurred_on: t.occurred_on,
+      account_id: t.account_id ?? "",
     });
     setFormError(null);
     setOpen(true);
@@ -213,6 +221,7 @@ export default function TransactionsPage() {
       category: form.category,
       note: form.note.trim() || null,
       occurred_on: form.occurred_on,
+      account_id: form.account_id || null,
     };
     const res = form.id
       ? await supabase.from("transactions").update(payload).eq("id", form.id)
@@ -240,6 +249,7 @@ export default function TransactionsPage() {
   }
 
   const allCategories = Array.from(new Set(txs.map((t) => t.category))).sort();
+  const accountName = new Map(accounts.map((a) => [a.id, a.name]));
   const hasFilters =
     search !== "" ||
     dateFrom !== "" ||
@@ -538,7 +548,12 @@ export default function TransactionsPage() {
                   {t.category}
                   {t.note ? <span className="font-normal muted"> · {t.note}</span> : null}
                 </p>
-                <p className="text-xs muted">{formatDate(t.occurred_on)}</p>
+                <p className="text-xs muted">
+                  {formatDate(t.occurred_on)}
+                  {t.account_id
+                    ? ` · ${accountName.get(t.account_id) ?? ""}`
+                    : ""}
+                </p>
               </div>
               <span
                 className={`shrink-0 text-sm font-semibold tabular ${
@@ -661,6 +676,29 @@ export default function TransactionsPage() {
               />
             </div>
           </div>
+
+          {accounts.length > 0 && (
+            <div>
+              <label htmlFor="account" className="label">
+                Dompet (opsional)
+              </label>
+              <select
+                id="account"
+                value={form.account_id}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, account_id: e.target.value }))
+                }
+                className="select"
+              >
+                <option value="">Tanpa dompet</option>
+                {accounts.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <div>
             <label htmlFor="note" className="label">

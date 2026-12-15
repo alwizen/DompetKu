@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { formatIDR, formatDate, monthStartISO } from "@/lib/format";
-import type { Budget, Category, Debt, Transaction } from "@/lib/types";
+import type { Account, Budget, Category, Debt, Transaction } from "@/lib/types";
 import { isSettled } from "@/lib/types";
 import { EXPENSE_CATEGORIES } from "@/lib/categories";
 import { EmptyState, ErrorBox, LoadingList } from "@/components/StateViews";
@@ -12,6 +12,7 @@ import { SwapIcon, PlusIcon } from "@/components/icons";
 import { CashflowChart } from "@/components/MonthlyChart";
 import { BudgetCard } from "@/components/BudgetCard";
 import { CategoryDonut } from "@/components/CategoryDonut";
+import { ReminderCard } from "@/components/ReminderCard";
 
 function shiftMonth(value: string, delta: number): string {
   const [y, m] = value.split("-").map(Number);
@@ -23,6 +24,7 @@ export default function DashboardPage() {
   const [txs, setTxs] = useState<Transaction[]>([]);
   const [debts, setDebts] = useState<Debt[]>([]);
   const [budgets, setBudgets] = useState<Budget[]>([]);
+  const [accounts, setAccounts] = useState<Account[]>([]);
   const [customCategories, setCustomCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -33,11 +35,12 @@ export default function DashboardPage() {
 
   const load = useCallback(async () => {
     const supabase = createClient();
-    const [txRes, debtRes, budgetRes, catRes, userRes] = await Promise.all([
+    const [txRes, debtRes, budgetRes, catRes, accRes, userRes] = await Promise.all([
       supabase.from("transactions").select("*").order("occurred_on", { ascending: false }),
       supabase.from("debts").select("*"),
       supabase.from("budgets").select("*"),
       supabase.from("categories").select("*"),
+      supabase.from("accounts").select("*").order("created_at", { ascending: true }),
       supabase.auth.getUser(),
     ]);
 
@@ -52,6 +55,7 @@ export default function DashboardPage() {
     setDebts(debtRes.data ?? []);
     setBudgets(budgetRes.data ?? []);
     setCustomCategories(catRes.data ?? []);
+    setAccounts(accRes.data ?? []);
     const meta = userRes.data.user?.user_metadata;
     setName((meta?.full_name as string) ?? (meta?.name as string) ?? "");
     setLoading(false);
@@ -62,8 +66,21 @@ export default function DashboardPage() {
     load();
   }, [load]);
 
+  const initialTotal = accounts.reduce((s, a) => s + a.initial_balance, 0);
   const balance =
+    initialTotal +
     txs.reduce((s, t) => s + (t.type === "income" ? t.amount : -t.amount), 0);
+
+  const accountBalances = new Map<string, number>();
+  for (const a of accounts) accountBalances.set(a.id, a.initial_balance);
+  for (const t of txs) {
+    if (!t.account_id) continue;
+    const cur = accountBalances.get(t.account_id) ?? 0;
+    accountBalances.set(
+      t.account_id,
+      cur + (t.type === "income" ? t.amount : -t.amount),
+    );
+  }
 
   const debtsOpen = debts.filter((d) => d.kind === "debt" && !isSettled(d));
   const debtsRemaining = debtsOpen.reduce((s, d) => s + (d.amount - d.paid_amount), 0);
@@ -170,6 +187,35 @@ export default function DashboardPage() {
               </p>
             </Link>
           </section>
+
+          {accounts.length > 0 && (
+            <section className="card p-5">
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <h2 className="font-semibold">Dompet</h2>
+                <Link
+                  href="/accounts"
+                  className="text-xs font-medium text-[var(--brand-strong)] hover:underline"
+                >
+                  Kelola
+                </Link>
+              </div>
+              <ul className="space-y-2">
+                {accounts.map((a) => (
+                  <li
+                    key={a.id}
+                    className="flex items-center justify-between gap-3 rounded-xl bg-[var(--surface-2)] px-3 py-2 text-sm"
+                  >
+                    <span className="min-w-0 truncate font-medium">{a.name}</span>
+                    <span className="shrink-0 font-semibold tabular">
+                      {formatIDR(accountBalances.get(a.id) ?? 0)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <ReminderCard debts={debts} />
 
           <section className="card p-5">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">

@@ -1,5 +1,15 @@
 export type TxType = "income" | "expense";
 export type DebtKind = "debt" | "receivable";
+export type AccountKind = "cash" | "bank" | "ewallet" | "other";
+
+export interface Account {
+  id: string;
+  user_id: string;
+  name: string;
+  kind: AccountKind;
+  initial_balance: number;
+  created_at: string;
+}
 
 export interface Transaction {
   id: string;
@@ -9,6 +19,7 @@ export interface Transaction {
   category: string;
   note: string | null;
   occurred_on: string;
+  account_id: string | null;
   created_at: string;
 }
 

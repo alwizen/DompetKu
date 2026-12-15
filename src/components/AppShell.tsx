@@ -8,6 +8,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 const NAV = [
   { href: "/dashboard", label: "Dashboard", Icon: HomeIcon },
   { href: "/transactions", label: "Transaksi", Icon: SwapIcon },
+  { href: "/accounts", label: "Dompet", Icon: WalletIcon },
   { href: "/debts", label: "Hutang/Piutang", Icon: HandCoinsIcon },
 ];
 
@@ -96,7 +97,7 @@ export function AppShell({
         className="lg:hidden fixed inset-x-0 bottom-0 z-20 bg-[var(--surface)]/95 backdrop-blur shadow-[0_-8px_24px_-16px_rgba(0,0,0,0.5)]"
         aria-label="Navigasi utama"
       >
-        <div className="mx-auto grid max-w-md grid-cols-3 px-3 py-1">
+        <div className="mx-auto grid max-w-md grid-cols-4 px-3 py-1">
           {NAV.map(({ href, label, Icon }) => (
             <Link
               key={href}

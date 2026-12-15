@@ -23,8 +23,10 @@ deploy ke Vercel.
    - `Project URL` (NEXT_PUBLIC_SUPABASE_URL)
    - `anon public key` (NEXT_PUBLIC_SUPABASE_ANON_KEY)
 3. **Schema database**: buka SQL Editor di Supabase, tempel isi
-   `supabase/schema.sql`, lalu Run. Untuk fitur kategori custom, anggaran, dan
-   transaksi berulang, jalankan juga `supabase/migrations/002_features.sql`.
+   `supabase/schema.sql`, lalu Run. Untuk fitur kategori custom, anggaran,
+   transaksi berulang, dan multi-dompet, jalankan juga
+   `supabase/migrations/002_features.sql` dan
+   `supabase/migrations/003_accounts.sql`.
 4. **Google OAuth**: aktifkan di Supabase
    - Authentication > Providers > Google: aktifkan, isi Client ID & Secret dari
      Google Cloud Console (https://console.cloud.google.com/apis/credentials).
