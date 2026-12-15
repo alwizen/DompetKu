@@ -323,8 +323,8 @@ export default function TransactionsPage() {
               <span
                 className={`grid size-9 shrink-0 place-items-center rounded-lg ${
                   t.type === "income"
-                    ? "bg-[var(--brand-soft)] text-[var(--brand-strong)]"
-                    : "bg-[var(--danger-soft)] text-[var(--danger)]"
+                    ? "bg-[var(--income-soft)] text-[var(--income-text)]"
+                    : "bg-[var(--expense-soft)] text-[var(--expense-text)]"
                 }`}
               >
                 <SwapIcon className="size-4" />
