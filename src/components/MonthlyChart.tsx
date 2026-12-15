@@ -87,6 +87,7 @@ function buildData(range: RangeKey, txs: Transaction[]): Bucket[] {
 
 export function CashflowChart({ transactions }: { transactions: Transaction[] }) {
   const [range, setRange] = useState<RangeKey>("6m");
+  const [active, setActive] = useState<number | null>(null);
   const data = useMemo(() => buildData(range, transactions), [range, transactions]);
   const max = Math.max(1, ...data.flatMap((d) => [d.income, d.expense]));
   const labelStep = data.length > 7 ? Math.ceil(data.length / 6) : 1;
@@ -97,7 +98,10 @@ export function CashflowChart({ transactions }: { transactions: Transaction[] })
         <h2 className="font-semibold">Arus kas</h2>
         <select
           value={range}
-          onChange={(e) => setRange(e.target.value as RangeKey)}
+          onChange={(e) => {
+            setRange(e.target.value as RangeKey);
+            setActive(null);
+          }}
           className="select !w-auto !py-1.5 text-xs"
           aria-label="Pilih rentang arus kas"
         >
@@ -122,15 +126,25 @@ export function CashflowChart({ transactions }: { transactions: Transaction[] })
 
       <div className="flex items-end gap-1 sm:gap-2">
         {data.map((d, i) => (
-          <div key={d.key} className="flex flex-1 flex-col items-center gap-2">
+          <button
+            key={d.key}
+            type="button"
+            onClick={() => setActive(active === i ? null : i)}
+            className="flex flex-1 flex-col items-center gap-2 rounded-lg"
+            aria-label={`${d.label}: masuk ${formatIDR(d.income)}, keluar ${formatIDR(d.expense)}`}
+          >
             <div className="flex h-40 w-full items-end justify-center gap-0.5 sm:gap-1">
               <div
-                className="chart-bar chart-bar-income w-1/2 max-w-4 rounded-t-lg"
+                className={`chart-bar chart-bar-income w-1/2 max-w-4 rounded-t-lg ${
+                  active !== null && active !== i ? "opacity-50" : ""
+                }`}
                 style={{ height: barHeight(d.income, max) }}
                 title={`Masuk ${formatIDR(d.income)}`}
               />
               <div
-                className="chart-bar chart-bar-expense w-1/2 max-w-4 rounded-t-lg"
+                className={`chart-bar chart-bar-expense w-1/2 max-w-4 rounded-t-lg ${
+                  active !== null && active !== i ? "opacity-50" : ""
+                }`}
                 style={{ height: barHeight(d.expense, max) }}
                 title={`Keluar ${formatIDR(d.expense)}`}
               />
@@ -138,8 +152,26 @@ export function CashflowChart({ transactions }: { transactions: Transaction[] })
             <span className="h-3 whitespace-nowrap text-[11px] muted">
               {i % labelStep === 0 ? d.label : ""}
             </span>
-          </div>
+          </button>
         ))}
+      </div>
+
+      <div className="mt-3 min-h-[2.5rem]">
+        {active !== null ? (
+          <div className="clay-inset flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2 text-xs">
+            <span className="font-semibold">{data[active].label}</span>
+            <span className="text-[var(--income-text)]">
+              Masuk {formatIDR(data[active].income)}
+            </span>
+            <span className="text-[var(--expense-text)]">
+              Keluar {formatIDR(data[active].expense)}
+            </span>
+          </div>
+        ) : (
+          <p className="text-center text-[11px] muted">
+            Ketuk batang untuk melihat detail
+          </p>
+        )}
       </div>
     </section>
   );

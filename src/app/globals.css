@@ -19,6 +19,8 @@
   --amber-soft: #f6ecdc;
   --sky: #3d7ea6;
   --sky-soft: #dfeaf2;
+  --income-text: #15803d;
+  --expense-text: #dc2626;
 
   --neu-light: #ffffff;
   --neu-dark: #c2ccd8;
@@ -47,8 +49,10 @@ html.dark {
   --danger-soft: #33202a;
   --amber: #e0ad63;
   --amber-soft: #322a1c;
-  --sky: #6fb0d8;
-  --sky-soft: #1b2a38;
+    --sky: #6fb0d8;
+    --sky-soft: #1b2a38;
+    --income-text: #4ade80;
+    --expense-text: #f87171;
 
   --neu-light: rgba(255, 255, 255, 0.055);
   --neu-dark: rgba(0, 0, 0, 0.55);

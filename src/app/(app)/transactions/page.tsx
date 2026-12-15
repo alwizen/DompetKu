@@ -183,13 +183,13 @@ export default function TransactionsPage() {
       <div className="grid grid-cols-3 gap-2">
         <div className="card p-3">
           <p className="text-xs muted">Masuk</p>
-          <p className="mt-1 truncate text-sm font-semibold tabular text-[var(--brand-strong)]">
+          <p className="mt-1 truncate text-sm font-semibold tabular text-[var(--income-text)]">
             {formatIDR(income)}
           </p>
         </div>
         <div className="card p-3">
           <p className="text-xs muted">Keluar</p>
-          <p className="mt-1 truncate text-sm font-semibold tabular text-[var(--danger)]">
+          <p className="mt-1 truncate text-sm font-semibold tabular text-[var(--expense-text)]">
             {formatIDR(expense)}
           </p>
         </div>
@@ -339,8 +339,8 @@ export default function TransactionsPage() {
               <span
                 className={`shrink-0 text-sm font-semibold tabular ${
                   t.type === "income"
-                    ? "text-[var(--brand-strong)]"
-                    : "text-[var(--danger)]"
+                    ? "text-[var(--income-text)]"
+                    : "text-[var(--expense-text)]"
                 }`}
               >
                 {t.type === "income" ? "+" : "-"}

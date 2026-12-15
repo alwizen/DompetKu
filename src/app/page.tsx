@@ -112,7 +112,7 @@ export default async function Home() {
                   <p className="text-xs muted">Makan siang · hari ini</p>
                 </div>
               </div>
-              <span className="text-sm font-semibold tabular text-[var(--danger)]">
+              <span className="text-sm font-semibold tabular text-[var(--expense-text)]">
                 -Rp 35.000
               </span>
             </div>

@@ -184,8 +184,8 @@ export default function DashboardPage() {
                     <span
                       className={`shrink-0 text-sm font-semibold tabular ${
                         t.type === "income"
-                          ? "text-[var(--brand-strong)]"
-                          : "text-[var(--danger)]"
+                          ? "text-[var(--income-text)]"
+                          : "text-[var(--expense-text)]"
                       }`}
                     >
                       {t.type === "income" ? "+" : "-"}
