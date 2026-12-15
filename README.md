@@ -1,36 +1,65 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Dompetku
 
-## Getting Started
+Aplikasi pencatatan keuangan pribadi: pemasukan, pengeluaran, hutang, dan
+piutang. Login hanya dengan Google. Bisa dipasang sebagai aplikasi (PWA) di HP
+maupun desktop.
 
-First, run the development server:
+Stack: Next.js 16 (App Router) · Supabase (Auth + Postgres) · Tailwind CSS ·
+deploy ke Vercel.
+
+## Fitur
+
+- Login Google lewat Supabase Auth (tanpa password).
+- Dashboard: saldo, pemasukan/pengeluaran bulan ini, sisa hutang & piutang.
+- Transaksi: tambah, edit, hapus, filter masuk/keluar, kategori.
+- Hutang & Piutang: catat pihak, jumlah, jatuh tempo, cicilan pembayaran dengan
+  riwayat, progress bar, status lunas otomatis.
+- PWA: bisa di-install, ada halaman offline.
+
+## Yang perlu kamu siapkan
+
+1. **Akun Supabase** (gratis): buat project baru di https://supabase.com.
+2. **Kredensial**: buka Project Settings > API, catat:
+   - `Project URL` (NEXT_PUBLIC_SUPABASE_URL)
+   - `anon public key` (NEXT_PUBLIC_SUPABASE_ANON_KEY)
+3. **Schema database**: buka SQL Editor di Supabase, tempel isi
+   `supabase/schema.sql`, lalu Run.
+4. **Google OAuth**: aktifkan di Supabase
+   - Authentication > Providers > Google: aktifkan, isi Client ID & Secret dari
+     Google Cloud Console (https://console.cloud.google.com/apis/credentials).
+   - Buat OAuth Client ID tipe "Web application". Authorized redirect URI:
+     `https://<PROJECT-REF>.supabase.co/auth/v1/callback`
+   - Di Supabase, Authentication > URL Configuration:
+     - Site URL: `http://localhost:3000` (nanti ganti ke domain Vercel)
+     - Redirect URLs: tambahkan `http://localhost:3000/auth/callback` dan
+       `https://<domain-vercel>/auth/callback`
+5. **Environment variables** (lokal di `.env.local`, di Vercel di Project
+   Settings > Environment Variables):
+   ```
+   NEXT_PUBLIC_SUPABASE_URL=https://xxxx.supabase.co
+   NEXT_PUBLIC_SUPABASE_ANON_KEY=xxxx
+   ```
+
+## Jalankan lokal
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env.local   # lalu isi nilainya
+npm install
+npm run dev                  # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Deploy ke Vercel
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+1. Push repo ini ke GitHub.
+2. Import di https://vercel.com/new.
+3. Tambahkan dua environment variable di atas.
+4. Deploy. Setelah dapat domain, update Site URL & Redirect URL di Supabase
+   (langkah 4) dengan domain tersebut.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Catatan
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Semua tabel dilindungi Row Level Security; user hanya bisa melihat/mengubah
+  datanya sendiri.
+- Jumlah uang disimpan sebagai bilangan bulat (Rupiah, tanpa desimal).
+- `paid_amount` pada hutang/piutang otomatis dihitung dari `debt_payments` lewat
+  trigger database.
