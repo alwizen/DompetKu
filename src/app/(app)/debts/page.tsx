@@ -25,6 +25,8 @@ interface DebtForm {
 }
 
 interface PayForm {
+  id: string | null;
+  original: number;
   debt: Debt | null;
   amount: string;
   paid_on: string;
@@ -108,10 +110,25 @@ export default function DebtsPage() {
 
   function openPay(d: Debt) {
     setPayForm({
+      id: null,
+      original: 0,
       debt: d,
       amount: formatAmountInput(String(d.amount - d.paid_amount)),
       paid_on: todayISO(),
       note: "",
+    });
+    setFormError(null);
+    setPayOpen(true);
+  }
+
+  function openEditPayment(d: Debt, p: DebtPayment) {
+    setPayForm({
+      id: p.id,
+      original: p.amount,
+      debt: d,
+      amount: formatAmountInput(String(p.amount)),
+      paid_on: p.paid_on,
+      note: p.note ?? "",
     });
     setFormError(null);
     setPayOpen(true);
@@ -157,7 +174,7 @@ export default function DebtsPage() {
     if (!payForm || !payForm.debt) return;
     const d = payForm.debt;
     const amount = parseAmountInput(payForm.amount);
-    const remaining = d.amount - d.paid_amount;
+    const remaining = d.amount - d.paid_amount + payForm.original;
     if (!Number.isFinite(amount) || amount <= 0) {
       setFormError("Jumlah harus lebih dari 0.");
       return;
@@ -169,19 +186,35 @@ export default function DebtsPage() {
     setSaving(true);
     setFormError(null);
     const supabase = createClient();
-    const { error } = await supabase.from("debt_payments").insert({
-      debt_id: d.id,
+    const payload = {
       amount: Math.round(amount),
       paid_on: payForm.paid_on,
       note: payForm.note.trim() || null,
-    });
-    if (error) {
-      setFormError("Gagal mencatat pembayaran.");
+    };
+    const res = payForm.id
+      ? await supabase.from("debt_payments").update(payload).eq("id", payForm.id)
+      : await supabase.from("debt_payments").insert({
+          debt_id: d.id,
+          ...payload,
+        });
+    if (res.error) {
+      setFormError("Gagal menyimpan pembayaran.");
       setSaving(false);
       return;
     }
     setSaving(false);
     setPayOpen(false);
+    load();
+  }
+
+  async function removePayment(p: DebtPayment) {
+    if (!window.confirm("Hapus catatan pembayaran ini?")) return;
+    const supabase = createClient();
+    const { error } = await supabase.from("debt_payments").delete().eq("id", p.id);
+    if (error) {
+      setError("Gagal menghapus pembayaran.");
+      return;
+    }
     load();
   }
 
@@ -342,15 +375,33 @@ export default function DebtsPage() {
                       {history.map((p) => (
                         <li
                           key={p.id}
-                          className="flex items-center justify-between text-sm"
+                          className="flex items-center justify-between gap-2 text-sm"
                         >
-                          <span className="muted">
+                          <span className="min-w-0 truncate muted">
                             {formatDate(p.paid_on)}
                             {p.note ? ` · ${p.note}` : ""}
                           </span>
-                          <span className="font-medium tabular">
-                            {formatIDR(p.amount)}
-                          </span>
+                          <div className="flex shrink-0 items-center gap-1">
+                            <span className="font-medium tabular">
+                              {formatIDR(p.amount)}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => openEditPayment(d, p)}
+                              className="btn !border-0 !p-1.5"
+                              aria-label="Edit pembayaran"
+                            >
+                              <EditIcon className="size-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => removePayment(p)}
+                              className="btn !border-0 !p-1.5 text-[var(--muted)] hover:text-[var(--danger)]"
+                              aria-label="Hapus pembayaran"
+                            >
+                              <TrashIcon className="size-3.5" />
+                            </button>
+                          </div>
                         </li>
                       ))}
                     </ul>
@@ -510,7 +561,7 @@ export default function DebtsPage() {
 
       <Modal
         open={payOpen}
-        title="Catat pembayaran"
+        title={payForm?.id ? "Edit pembayaran" : "Catat pembayaran"}
         onClose={() => setPayOpen(false)}
       >
         {payForm?.debt && (

@@ -4,24 +4,40 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { formatIDR, formatDate, monthStartISO } from "@/lib/format";
-import type { Debt, Transaction } from "@/lib/types";
+import type { Budget, Category, Debt, Transaction } from "@/lib/types";
 import { isSettled } from "@/lib/types";
+import { EXPENSE_CATEGORIES } from "@/lib/categories";
 import { EmptyState, ErrorBox, LoadingList } from "@/components/StateViews";
 import { SwapIcon, PlusIcon } from "@/components/icons";
 import { CashflowChart } from "@/components/MonthlyChart";
+import { BudgetCard } from "@/components/BudgetCard";
+import { CategoryDonut } from "@/components/CategoryDonut";
+
+function shiftMonth(value: string, delta: number): string {
+  const [y, m] = value.split("-").map(Number);
+  const d = new Date(y, m - 1 + delta, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
 
 export default function DashboardPage() {
   const [txs, setTxs] = useState<Transaction[]>([]);
   const [debts, setDebts] = useState<Debt[]>([]);
+  const [budgets, setBudgets] = useState<Budget[]>([]);
+  const [customCategories, setCustomCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState("");
 
+  const currentMonth = monthStartISO().slice(0, 7);
+  const [month, setMonth] = useState(currentMonth);
+
   const load = useCallback(async () => {
     const supabase = createClient();
-    const [txRes, debtRes, userRes] = await Promise.all([
+    const [txRes, debtRes, budgetRes, catRes, userRes] = await Promise.all([
       supabase.from("transactions").select("*").order("occurred_on", { ascending: false }),
       supabase.from("debts").select("*"),
+      supabase.from("budgets").select("*"),
+      supabase.from("categories").select("*"),
       supabase.auth.getUser(),
     ]);
 
@@ -34,6 +50,8 @@ export default function DashboardPage() {
     setError(null);
     setTxs(txRes.data ?? []);
     setDebts(debtRes.data ?? []);
+    setBudgets(budgetRes.data ?? []);
+    setCustomCategories(catRes.data ?? []);
     const meta = userRes.data.user?.user_metadata;
     setName((meta?.full_name as string) ?? (meta?.name as string) ?? "");
     setLoading(false);
@@ -44,10 +62,6 @@ export default function DashboardPage() {
     load();
   }, [load]);
 
-  const start = monthStartISO();
-  const monthTx = txs.filter((t) => t.occurred_on >= start);
-  const income = monthTx.filter((t) => t.type === "income").reduce((s, t) => s + t.amount, 0);
-  const expense = monthTx.filter((t) => t.type === "expense").reduce((s, t) => s + t.amount, 0);
   const balance =
     txs.reduce((s, t) => s + (t.type === "income" ? t.amount : -t.amount), 0);
 
@@ -55,6 +69,43 @@ export default function DashboardPage() {
   const debtsRemaining = debtsOpen.reduce((s, d) => s + (d.amount - d.paid_amount), 0);
   const recvOpen = debts.filter((d) => d.kind === "receivable" && !isSettled(d));
   const recvRemaining = recvOpen.reduce((s, d) => s + (d.amount - d.paid_amount), 0);
+
+  const [my, mm] = month.split("-").map(Number);
+  const monthStart = `${month}-01`;
+  const monthEnd = `${month}-${String(new Date(my, mm, 0).getDate()).padStart(2, "0")}`;
+  const monthLabel = new Intl.DateTimeFormat("id-ID", {
+    month: "long",
+    year: "numeric",
+  }).format(new Date(my, mm - 1, 1));
+
+  const monthTx = txs.filter(
+    (t) => t.occurred_on >= monthStart && t.occurred_on <= monthEnd,
+  );
+  const monthIncome = monthTx
+    .filter((t) => t.type === "income")
+    .reduce((s, t) => s + t.amount, 0);
+  const monthExpense = monthTx
+    .filter((t) => t.type === "expense")
+    .reduce((s, t) => s + t.amount, 0);
+
+  const spent: Record<string, number> = {};
+  const expenseByCategory: Record<string, number> = {};
+  for (const t of monthTx) {
+    if (t.type !== "expense") continue;
+    spent[t.category] = (spent[t.category] ?? 0) + t.amount;
+    expenseByCategory[t.category] = (expenseByCategory[t.category] ?? 0) + t.amount;
+  }
+  const donutData = Object.entries(expenseByCategory).map(([category, amount]) => ({
+    category,
+    amount,
+  }));
+  const budgetCategories = Array.from(
+    new Set([
+      ...EXPENSE_CATEGORIES,
+      ...customCategories.filter((c) => c.kind === "expense").map((c) => c.name),
+      ...budgets.map((b) => b.category),
+    ]),
+  );
 
   const recent = txs.slice(0, 6);
 
@@ -91,20 +142,6 @@ export default function DashboardPage() {
             <p className="mt-1 text-3xl font-bold tabular sm:text-4xl">
               {loading ? "..." : formatIDR(balance)}
             </p>
-            <div className="mt-5 grid grid-cols-2 gap-3">
-              <div className="rounded-2xl bg-white/10 p-3 shadow-[inset_1px_1px_2px_rgba(255,255,255,0.25),inset_-2px_-2px_6px_rgba(0,0,0,0.12)]">
-                <p className="text-xs text-white/70">Masuk bulan ini</p>
-                <p className="mt-0.5 font-semibold tabular">
-                  {loading ? "..." : formatIDR(income)}
-                </p>
-              </div>
-              <div className="rounded-2xl bg-white/10 p-3 shadow-[inset_1px_1px_2px_rgba(255,255,255,0.25),inset_-2px_-2px_6px_rgba(0,0,0,0.12)]">
-                <p className="text-xs text-white/70">Keluar bulan ini</p>
-                <p className="mt-0.5 font-semibold tabular">
-                  {loading ? "..." : formatIDR(expense)}
-                </p>
-              </div>
-            </div>
           </section>
 
           <section className="grid grid-cols-2 gap-3">
@@ -133,6 +170,66 @@ export default function DashboardPage() {
               </p>
             </Link>
           </section>
+
+          <section className="card p-5">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-semibold">Ringkasan bulan</h2>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setMonth((m) => shiftMonth(m, -1))}
+                  className="btn btn-ghost !p-2"
+                  aria-label="Bulan sebelumnya"
+                >
+                  ‹
+                </button>
+                <span className="min-w-28 text-center text-sm font-medium">
+                  {monthLabel}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setMonth((m) => shiftMonth(m, 1))}
+                  disabled={month >= currentMonth}
+                  className="btn btn-ghost !p-2"
+                  aria-label="Bulan berikutnya"
+                >
+                  ›
+                </button>
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <div className="clay-inset p-3">
+                <p className="text-xs muted">Masuk</p>
+                <p className="mt-1 truncate text-sm font-semibold tabular text-[var(--income-text)]">
+                  {loading ? "..." : formatIDR(monthIncome)}
+                </p>
+              </div>
+              <div className="clay-inset p-3">
+                <p className="text-xs muted">Keluar</p>
+                <p className="mt-1 truncate text-sm font-semibold tabular text-[var(--expense-text)]">
+                  {loading ? "..." : formatIDR(monthExpense)}
+                </p>
+              </div>
+              <div className="clay-inset p-3">
+                <p className="text-xs muted">Selisih</p>
+                <p className="mt-1 truncate text-sm font-semibold tabular">
+                  {loading ? "..." : formatIDR(monthIncome - monthExpense)}
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <BudgetCard
+            budgets={budgets}
+            spent={spent}
+            categories={budgetCategories}
+            onSaved={load}
+          />
+
+          <CategoryDonut
+            title={`Pengeluaran per kategori · ${monthLabel}`}
+            data={donutData}
+          />
 
           <CashflowChart transactions={txs} />
 

@@ -18,8 +18,12 @@ import {
   rangeLabel,
   type ExportRange,
 } from "@/lib/export";
-import type { Transaction, TxType } from "@/lib/types";
+import { parseTransactionRows } from "@/lib/csv";
+import type { Transaction, TxType, Category } from "@/lib/types";
 import { Modal } from "@/components/Modal";
+import { ManageCategoriesModal } from "@/components/ManageCategoriesModal";
+import { RecurringCard } from "@/components/RecurringCard";
+import { runRecurring } from "@/lib/recurring";
 import { EmptyState, ErrorBox, LoadingList } from "@/components/StateViews";
 import { PlusIcon, SwapIcon, TrashIcon, EditIcon } from "@/components/icons";
 
@@ -48,10 +52,19 @@ export default function TransactionsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
+  const [search, setSearch] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("all");
+
+  const [customCategories, setCustomCategories] = useState<Category[]>([]);
+  const [catOpen, setCatOpen] = useState(false);
+  const [catError, setCatError] = useState<string | null>(null);
 
   const [exportRange, setExportRange] = useState<ExportRange>("30d");
   const [exportFrom, setExportFrom] = useState(todayISO());
   const [exportTo, setExportTo] = useState(todayISO());
+  const [importMsg, setImportMsg] = useState<string | null>(null);
 
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<FormState>(emptyForm());
@@ -60,6 +73,7 @@ export default function TransactionsPage() {
 
   const load = useCallback(async () => {
     const supabase = createClient();
+    await runRecurring(supabase);
     const { data, error } = await supabase
       .from("transactions")
       .select("*")
@@ -79,6 +93,67 @@ export default function TransactionsPage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch data awal
     load();
   }, [load]);
+
+  const loadCategories = useCallback(async () => {
+    const supabase = createClient();
+    const { data } = await supabase
+      .from("categories")
+      .select("*")
+      .order("created_at", { ascending: true });
+    setCustomCategories(data ?? []);
+  }, []);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch data awal
+    loadCategories();
+  }, [loadCategories]);
+
+  async function addCategory(kind: TxType, name: string) {
+    setCatError(null);
+    const supabase = createClient();
+    const { error } = await supabase.from("categories").insert({ kind, name });
+    if (error) {
+      setCatError("Gagal menambah kategori. Coba lagi.");
+      return;
+    }
+    loadCategories();
+  }
+
+  async function deleteCategory(id: string) {
+    setCatError(null);
+    const supabase = createClient();
+    const { error } = await supabase.from("categories").delete().eq("id", id);
+    if (error) {
+      setCatError("Gagal menghapus kategori.");
+      return;
+    }
+    loadCategories();
+  }
+
+  async function handleImport(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setImportMsg(null);
+
+    const text = await file.text();
+    const { rows, invalid } = parseTransactionRows(text);
+    if (rows.length === 0) {
+      setImportMsg("Tidak ada baris valid. Pastikan format CSV sesuai hasil export.");
+      return;
+    }
+    const skipped = invalid > 0 ? `, ${invalid} baris dilewati` : "";
+    if (!window.confirm(`Impor ${rows.length} transaksi${skipped}?`)) return;
+
+    const supabase = createClient();
+    const { error } = await supabase.from("transactions").insert(rows);
+    if (error) {
+      setImportMsg("Gagal mengimpor transaksi.");
+      return;
+    }
+    setImportMsg(`${rows.length} transaksi berhasil diimpor${skipped}.`);
+    load();
+  }
 
   function openNew() {
     setForm(emptyForm());
@@ -107,7 +182,10 @@ export default function TransactionsPage() {
   }
 
   function setType(type: TxType) {
-    const list = type === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+    const list = [
+      ...(type === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES),
+      ...customCategories.filter((c) => c.kind === type).map((c) => c.name),
+    ];
     setForm((f) => ({
       ...f,
       type,
@@ -161,10 +239,40 @@ export default function TransactionsPage() {
     setTxs((prev) => prev.filter((x) => x.id !== t.id));
   }
 
-  const shown = filter === "all" ? txs : txs.filter((t) => t.type === filter);
+  const allCategories = Array.from(new Set(txs.map((t) => t.category))).sort();
+  const hasFilters =
+    search !== "" ||
+    dateFrom !== "" ||
+    dateTo !== "" ||
+    categoryFilter !== "all" ||
+    filter !== "all";
+
+  const shown = txs.filter((t) => {
+    if (filter !== "all" && t.type !== filter) return false;
+    if (categoryFilter !== "all" && t.category !== categoryFilter) return false;
+    if (dateFrom && t.occurred_on < dateFrom) return false;
+    if (dateTo && t.occurred_on > dateTo) return false;
+    if (search) {
+      const q = search.toLowerCase();
+      if (
+        !t.category.toLowerCase().includes(q) &&
+        !(t.note ?? "").toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+    }
+    return true;
+  });
   const income = shown.filter((t) => t.type === "income").reduce((s, t) => s + t.amount, 0);
   const expense = shown.filter((t) => t.type === "expense").reduce((s, t) => s + t.amount, 0);
-  const categories = form.type === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+  const defaultCategories =
+    form.type === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+  const categories = [
+    ...defaultCategories,
+    ...customCategories
+      .filter((c) => c.kind === form.type && !defaultCategories.includes(c.name))
+      .map((c) => c.name),
+  ];
   const exportRows = filterByRange(txs, exportRange, exportFrom, exportTo);
 
   return (
@@ -219,6 +327,80 @@ export default function TransactionsPage() {
           </button>
         ))}
       </div>
+
+      <section className="card p-4">
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Cari catatan atau kategori..."
+          className="input"
+          aria-label="Cari transaksi"
+        />
+        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div>
+            <label htmlFor="filter-from" className="label">
+              Dari tanggal
+            </label>
+            <input
+              id="filter-from"
+              type="date"
+              value={dateFrom}
+              max={dateTo || undefined}
+              onChange={(e) => setDateFrom(e.target.value)}
+              className="input"
+            />
+          </div>
+          <div>
+            <label htmlFor="filter-to" className="label">
+              Sampai tanggal
+            </label>
+            <input
+              id="filter-to"
+              type="date"
+              value={dateTo}
+              min={dateFrom || undefined}
+              onChange={(e) => setDateTo(e.target.value)}
+              className="input"
+            />
+          </div>
+          <div>
+            <label htmlFor="filter-category" className="label">
+              Kategori
+            </label>
+            <select
+              id="filter-category"
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              className="select"
+            >
+              <option value="all">Semua kategori</option>
+              {allCategories.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+        {hasFilters && (
+          <div className="mt-3 flex justify-end">
+            <button
+              type="button"
+              onClick={() => {
+                setSearch("");
+                setDateFrom("");
+                setDateTo("");
+                setCategoryFilter("all");
+                setFilter("all");
+              }}
+              className="text-xs font-medium text-[var(--brand-strong)] hover:underline"
+            >
+              Reset filter
+            </button>
+          </div>
+        )}
+      </section>
 
       <section className="card p-4">
         <div className="flex flex-wrap items-end gap-3">
@@ -288,12 +470,26 @@ export default function TransactionsPage() {
             >
               PDF
             </button>
+            <label className="btn btn-ghost cursor-pointer">
+              Import
+              <input
+                type="file"
+                accept=".csv,text/csv"
+                onChange={handleImport}
+                className="hidden"
+              />
+            </label>
           </div>
         </div>
         <p className="mt-3 text-xs muted">
           {exportRows.length} transaksi siap diunduh
         </p>
+        {importMsg && (
+          <p className="mt-2 text-xs text-[var(--brand-strong)]">{importMsg}</p>
+        )}
       </section>
+
+      <RecurringCard customCategories={customCategories} onChanged={load} />
 
       {error ? (
         <ErrorBox
@@ -307,8 +503,16 @@ export default function TransactionsPage() {
         <LoadingList />
       ) : shown.length === 0 ? (
         <EmptyState
-          title={filter === "all" ? "Belum ada transaksi" : "Tidak ada data di filter ini"}
-          description="Catat pemasukan atau pengeluaran supaya saldo selalu akurat."
+          title={
+            hasFilters
+              ? "Tidak ada transaksi yang cocok"
+              : "Belum ada transaksi"
+          }
+          description={
+            hasFilters
+              ? "Coba ubah kata kunci atau rentang tanggal."
+              : "Catat pemasukan atau pengeluaran supaya saldo selalu akurat."
+          }
           action={
             <button type="button" onClick={openNew} className="btn btn-primary">
               <PlusIcon className="size-4" />
@@ -413,9 +617,21 @@ export default function TransactionsPage() {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="category" className="label">
-                Kategori
-              </label>
+              <div className="flex items-center justify-between">
+                <label htmlFor="category" className="label">
+                  Kategori
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCatError(null);
+                    setCatOpen(true);
+                  }}
+                  className="mb-1 text-xs font-medium text-[var(--brand-strong)] hover:underline"
+                >
+                  Kelola
+                </button>
+              </div>
               <select
                 id="category"
                 value={form.category}
@@ -481,6 +697,15 @@ export default function TransactionsPage() {
           </div>
         </form>
       </Modal>
+
+      <ManageCategoriesModal
+        open={catOpen}
+        onClose={() => setCatOpen(false)}
+        categories={customCategories}
+        onAdd={addCategory}
+        onDelete={deleteCategory}
+        error={catError}
+      />
     </div>
   );
 }
