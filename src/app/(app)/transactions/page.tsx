@@ -298,22 +298,22 @@ export default function TransactionsPage() {
         </button>
       </header>
 
-      <div className="grid grid-cols-3 gap-2">
-        <div className="card p-3">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <div className="card flex items-center justify-between gap-2 p-3 sm:block">
           <p className="text-xs muted">Masuk</p>
-          <p className="mt-1 truncate text-sm font-semibold tabular text-[var(--income-text)]">
+          <p className="text-sm font-semibold tabular text-[var(--income-text)] sm:mt-1">
             {formatIDR(income)}
           </p>
         </div>
-        <div className="card p-3">
+        <div className="card flex items-center justify-between gap-2 p-3 sm:block">
           <p className="text-xs muted">Keluar</p>
-          <p className="mt-1 truncate text-sm font-semibold tabular text-[var(--expense-text)]">
+          <p className="text-sm font-semibold tabular text-[var(--expense-text)] sm:mt-1">
             {formatIDR(expense)}
           </p>
         </div>
-        <div className="card p-3">
+        <div className="card flex items-center justify-between gap-2 p-3 sm:block">
           <p className="text-xs muted">Selisih</p>
-          <p className="mt-1 truncate text-sm font-semibold tabular">
+          <p className="text-sm font-semibold tabular sm:mt-1">
             {formatIDR(income - expense)}
           </p>
         </div>

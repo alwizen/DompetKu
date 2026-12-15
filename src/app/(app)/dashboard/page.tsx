@@ -243,22 +243,22 @@ export default function DashboardPage() {
                 </button>
               </div>
             </div>
-            <div className="grid grid-cols-3 gap-2">
-              <div className="clay-inset p-3">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <div className="clay-inset flex items-center justify-between gap-2 p-3 sm:block">
                 <p className="text-xs muted">Masuk</p>
-                <p className="mt-1 truncate text-sm font-semibold tabular text-[var(--income-text)]">
+                <p className="text-sm font-semibold tabular text-[var(--income-text)] sm:mt-1">
                   {loading ? "..." : formatIDR(monthIncome)}
                 </p>
               </div>
-              <div className="clay-inset p-3">
+              <div className="clay-inset flex items-center justify-between gap-2 p-3 sm:block">
                 <p className="text-xs muted">Keluar</p>
-                <p className="mt-1 truncate text-sm font-semibold tabular text-[var(--expense-text)]">
+                <p className="text-sm font-semibold tabular text-[var(--expense-text)] sm:mt-1">
                   {loading ? "..." : formatIDR(monthExpense)}
                 </p>
               </div>
-              <div className="clay-inset p-3">
+              <div className="clay-inset flex items-center justify-between gap-2 p-3 sm:block">
                 <p className="text-xs muted">Selisih</p>
-                <p className="mt-1 truncate text-sm font-semibold tabular">
+                <p className="text-sm font-semibold tabular sm:mt-1">
                   {loading ? "..." : formatIDR(monthIncome - monthExpense)}
                 </p>
               </div>
