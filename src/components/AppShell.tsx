@@ -13,21 +13,11 @@ import {
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useWalletData } from "@/lib/wallet-store";
 
-const NAV_LEFT = [
-  { href: "/dashboard", label: "Beranda", Icon: HomeIcon },
-  { href: "/transactions", label: "Transaksi", Icon: SwapIcon },
-];
-
-const NAV_RIGHT = [
-  { href: "/accounts", label: "Dompet", Icon: WalletIcon },
-  { href: "/debts", label: "Hutang", Icon: HandCoinsIcon },
-];
-
-const NAV_ALL = [
-  { href: "/dashboard", label: "Beranda", Icon: HomeIcon },
-  { href: "/transactions", label: "Transaksi", Icon: SwapIcon },
-  { href: "/accounts", label: "Dompet", Icon: WalletIcon },
-  { href: "/debts", label: "Hutang & Piutang", Icon: HandCoinsIcon },
+const NAV_ITEMS = [
+  { href: "/dashboard", label: "Beranda", mobileLabel: "Beranda", Icon: HomeIcon },
+  { href: "/transactions", label: "Transaksi", mobileLabel: "Transaksi", Icon: SwapIcon },
+  { href: "/accounts", label: "Dompet", mobileLabel: "Dompet", Icon: WalletIcon },
+  { href: "/debts", label: "Hutang & Piutang", mobileLabel: "Hutang", Icon: HandCoinsIcon },
 ];
 
 export function AppShell({
@@ -69,7 +59,7 @@ export function AppShell({
         </Link>
 
         <nav className="mt-5 flex flex-col gap-1" aria-label="Navigasi utama">
-          {NAV_ALL.map(({ href, label, Icon }) => (
+          {NAV_ITEMS.map(({ href, label, Icon }) => (
             <Link
               key={href}
               href={href}
@@ -136,18 +126,18 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-2xl flex-1 px-4 pt-4 pb-24 lg:max-w-3xl lg:px-8 lg:py-8">
+        <main className="pb-nav-safe mx-auto w-full max-w-2xl flex-1 px-4 pt-4 lg:max-w-3xl lg:px-8 lg:pt-8">
           {children}
         </main>
       </div>
 
-      {/* Mobile Bottom Navigation Bar: opaque surface, zero backdrop-blur, center Quick Add */}
+      {/* Mobile Bottom Navigation Bar: 4 clean tabs, opaque surface */}
       <nav
         className="fixed inset-x-0 bottom-0 z-20 border-t border-[var(--border)] bg-[var(--surface)] pb-safe lg:hidden"
         aria-label="Navigasi utama"
       >
-        <div className="mx-auto grid h-16 max-w-md grid-cols-5 items-center px-2">
-          {NAV_LEFT.map(({ href, label, Icon }) => (
+        <div className="mx-auto grid h-16 max-w-md grid-cols-4 items-center gap-1 px-3 py-1.5">
+          {NAV_ITEMS.map(({ href, mobileLabel, Icon }) => (
             <Link
               key={href}
               href={href}
@@ -155,32 +145,8 @@ export function AppShell({
               aria-current={isActive(href) ? "page" : undefined}
               className="nav-tab"
             >
-              <Icon className="size-[21px]" />
-              <span>{label}</span>
-            </Link>
-          ))}
-
-          <div className="flex justify-center">
-            <Link
-              href="/transactions?new=1"
-              prefetch
-              aria-label="Tambah transaksi baru"
-              className="grid size-12 -translate-y-2 place-items-center rounded-2xl bg-[var(--brand)] text-white shadow-md active:scale-95"
-            >
-              <PlusIcon className="size-6" />
-            </Link>
-          </div>
-
-          {NAV_RIGHT.map(({ href, label, Icon }) => (
-            <Link
-              key={href}
-              href={href}
-              prefetch
-              aria-current={isActive(href) ? "page" : undefined}
-              className="nav-tab"
-            >
-              <Icon className="size-[21px]" />
-              <span>{label}</span>
+              <Icon className="size-5" />
+              <span>{mobileLabel}</span>
             </Link>
           ))}
         </div>

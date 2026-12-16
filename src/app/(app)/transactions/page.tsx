@@ -371,10 +371,10 @@ export default function TransactionsPage() {
           <button
             type="button"
             onClick={openNew}
-            className="btn btn-primary hidden sm:inline-flex"
+            className="btn btn-primary !px-3 !py-2 !text-xs sm:!px-4 sm:!text-sm"
           >
             <PlusIcon className="size-4" />
-            Tambah
+            <span>Tambah</span>
           </button>
         </div>
       </header>

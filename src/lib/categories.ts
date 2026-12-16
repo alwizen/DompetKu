@@ -9,6 +9,7 @@ export const INCOME_CATEGORIES = [
 
 export const EXPENSE_CATEGORIES = [
   "Makan",
+  "Minuman",
   "Transport",
   "Belanja",
   "Tagihan",

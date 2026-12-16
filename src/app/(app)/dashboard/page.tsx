@@ -205,7 +205,7 @@ export default function DashboardPage() {
               </div>
               <Link
                 href="/transactions?new=1"
-                className="hidden items-center gap-1.5 rounded-xl bg-white/15 px-3 py-2 text-xs font-semibold text-white hover:bg-white/25 sm:inline-flex"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-white/15 px-3 py-2 text-xs font-semibold text-white hover:bg-white/25"
               >
                 <PlusIcon className="size-4" />
                 Catat

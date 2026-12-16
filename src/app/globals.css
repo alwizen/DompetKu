@@ -156,6 +156,15 @@ html.dark .theme-moon {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
+.pb-nav-safe {
+  padding-bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px));
+}
+@media (min-width: 1024px) {
+  .pb-nav-safe {
+    padding-bottom: 2.5rem;
+  }
+}
+
 /* ==== Buttons ==== */
 
 .btn {
@@ -310,7 +319,7 @@ html.dark .btn-primary:hover:not(:disabled) {
   justify-content: center;
   gap: 0.2rem;
   padding: 0.45rem 0.25rem;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 600;
   color: var(--muted);
   border-radius: 0.75rem;
@@ -318,6 +327,7 @@ html.dark .btn-primary:hover:not(:disabled) {
 }
 .nav-tab[aria-current="page"] {
   color: var(--brand-strong);
+  background: var(--brand-soft);
 }
 
 /* ==== Inputs ==== */
