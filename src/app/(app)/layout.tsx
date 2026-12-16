@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { AppShell } from "@/components/AppShell";
+import { WalletDataProvider } from "@/lib/wallet-store";
 
 export default async function AppLayout({
   children,
@@ -20,8 +21,14 @@ export default async function AppLayout({
     "";
 
   return (
-    <AppShell name={name} email={user.email ?? ""}>
-      {children}
-    </AppShell>
+    <WalletDataProvider
+      userId={user.id}
+      userName={name}
+      userEmail={user.email ?? ""}
+    >
+      <AppShell name={name} email={user.email ?? ""}>
+        {children}
+      </AppShell>
+    </WalletDataProvider>
   );
 }

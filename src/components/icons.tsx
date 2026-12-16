@@ -5,7 +5,7 @@ type IconProps = SVGProps<SVGSVGElement>;
 const base = {
   fill: "none",
   stroke: "currentColor",
-  strokeWidth: 1.8,
+  strokeWidth: 1.85,
   strokeLinecap: "round" as const,
   strokeLinejoin: "round" as const,
   viewBox: "0 0 24 24",
@@ -16,8 +16,8 @@ export function WalletIcon(props: IconProps) {
   return (
     <svg {...base} {...props}>
       <path d="M3.5 7.5A2.5 2.5 0 0 1 6 5h11.5A2.5 2.5 0 0 1 20 7.5v9A2.5 2.5 0 0 1 17.5 19H6a2.5 2.5 0 0 1-2.5-2.5z" />
-      <path d="M3.5 8h16" />
-      <circle cx="16" cy="13" r="1.4" />
+      <path d="M3.5 8.5h16.5" />
+      <circle cx="16" cy="13.5" r="1.3" />
     </svg>
   );
 }
@@ -38,6 +38,24 @@ export function SwapIcon(props: IconProps) {
       <path d="m3.5 13.5 3.5 3.5 3.5-3.5" />
       <path d="M17 20V7" />
       <path d="m13.5 10.5 3.5-3.5 3.5 3.5" />
+    </svg>
+  );
+}
+
+export function ArrowDownLeftIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M17 7 7 17" />
+      <path d="M16 17H7V8" />
+    </svg>
+  );
+}
+
+export function ArrowUpRightIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M7 17 17 7" />
+      <path d="M8 7h9v9" />
     </svg>
   );
 }
@@ -112,6 +130,69 @@ export function CalendarIcon(props: IconProps) {
     <svg {...base} {...props}>
       <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
       <path d="M3.5 9.5h17M8 3v4M16 3v4" />
+    </svg>
+  );
+}
+
+export function SearchIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-3.5-3.5" />
+    </svg>
+  );
+}
+
+export function SlidersIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M4 7h16M7 12h10M10 17h4" />
+    </svg>
+  );
+}
+
+export function RepeatIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M17 2.5 20 5.5l-3 3" />
+      <path d="M4 11V9a3.5 3.5 0 0 1 3.5-3.5H20" />
+      <path d="m7 21.5-3-3 3-3" />
+      <path d="M20 13v2a3.5 3.5 0 0 1-3.5 3.5H4" />
+    </svg>
+  );
+}
+
+export function DownloadIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M12 4v11" />
+      <path d="m7.5 10.5 4.5 4.5 4.5-4.5" />
+      <path d="M4 19h16" />
+    </svg>
+  );
+}
+
+export function BellIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M6.5 16.5h11l-1.2-2.2V10a4.3 4.3 0 1 0-8.6 0v4.3z" />
+      <path d="M10 19a2 2 0 0 0 4 0" />
+    </svg>
+  );
+}
+
+export function ChevronLeftIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="m14.5 6-6 6 6 6" />
+    </svg>
+  );
+}
+
+export function ChevronRightIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="m9.5 6 6 6-6 6" />
     </svg>
   );
 }

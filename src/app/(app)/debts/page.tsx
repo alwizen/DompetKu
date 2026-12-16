@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import {
   formatIDR,
@@ -9,6 +9,7 @@ import {
   formatAmountInput,
   parseAmountInput,
 } from "@/lib/format";
+import { useWalletData } from "@/lib/wallet-store";
 import type { Debt, DebtKind, DebtPayment } from "@/lib/types";
 import { isSettled } from "@/lib/types";
 import { Modal } from "@/components/Modal";
@@ -34,10 +35,17 @@ interface PayForm {
 }
 
 export default function DebtsPage() {
-  const [debts, setDebts] = useState<Debt[]>([]);
-  const [payments, setPayments] = useState<DebtPayment[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const {
+    debts,
+    debtPayments: payments,
+    loading,
+    error: storeError,
+    setDebts,
+    refreshDebts,
+    refreshAll,
+  } = useWalletData();
+
+  const [localError, setLocalError] = useState<string | null>(null);
   const [tab, setTab] = useState<DebtKind>("debt");
 
   const [debtOpen, setDebtOpen] = useState(false);
@@ -46,31 +54,6 @@ export default function DebtsPage() {
   const [payForm, setPayForm] = useState<PayForm | null>(null);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    const supabase = createClient();
-    const [debtRes, payRes] = await Promise.all([
-      supabase.from("debts").select("*").order("created_at", { ascending: false }),
-      supabase
-        .from("debt_payments")
-        .select("*")
-        .order("paid_on", { ascending: false }),
-    ]);
-    if (debtRes.error || payRes.error) {
-      setError("Gagal memuat data hutang/piutang.");
-      setLoading(false);
-      return;
-    }
-    setError(null);
-    setDebts(debtRes.data ?? []);
-    setPayments(payRes.data ?? []);
-    setLoading(false);
-  }, []);
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch data awal
-    load();
-  }, [load]);
 
   const paymentsByDebt = useMemo(() => {
     const map = new Map<string, DebtPayment[]>();
@@ -166,7 +149,7 @@ export default function DebtsPage() {
     }
     setSaving(false);
     setDebtOpen(false);
-    load();
+    refreshDebts();
   }
 
   async function savePayment(e: React.FormEvent) {
@@ -204,7 +187,7 @@ export default function DebtsPage() {
     }
     setSaving(false);
     setPayOpen(false);
-    load();
+    refreshDebts();
   }
 
   async function removePayment(p: DebtPayment) {
@@ -212,10 +195,10 @@ export default function DebtsPage() {
     const supabase = createClient();
     const { error } = await supabase.from("debt_payments").delete().eq("id", p.id);
     if (error) {
-      setError("Gagal menghapus pembayaran.");
+      setLocalError("Gagal menghapus pembayaran.");
       return;
     }
-    load();
+    refreshDebts();
   }
 
   async function removeDebt(d: Debt) {
@@ -225,72 +208,109 @@ export default function DebtsPage() {
       )
     )
       return;
+    const prev = debts;
+    setDebts((list) => list.filter((x) => x.id !== d.id));
     const supabase = createClient();
     const { error } = await supabase.from("debts").delete().eq("id", d.id);
     if (error) {
-      setError("Gagal menghapus data.");
-      return;
+      setDebts(prev);
+      setLocalError("Gagal menghapus data.");
     }
-    setDebts((prev) => prev.filter((x) => x.id !== d.id));
   }
 
-  const list = debts.filter((d) => d.kind === tab);
-  const open = list.filter((d) => !isSettled(d));
-  const outstanding = open.reduce((s, d) => s + (d.amount - d.paid_amount), 0);
+  const today = todayISO();
+  const { list, openCount, outstanding, debtOpenCount, recvOpenCount } = useMemo(() => {
+    let dOpen = 0;
+    let rOpen = 0;
+    const filtered: Debt[] = [];
+    let out = 0;
+    let curOpen = 0;
+
+    for (const d of debts) {
+      const settled = isSettled(d);
+      if (!settled) {
+        if (d.kind === "debt") dOpen++;
+        else rOpen++;
+      }
+      if (d.kind === tab) {
+        filtered.push(d);
+        if (!settled) {
+          curOpen++;
+          out += d.amount - d.paid_amount;
+        }
+      }
+    }
+    return {
+      list: filtered,
+      openCount: curOpen,
+      outstanding: out,
+      debtOpenCount: dOpen,
+      recvOpenCount: rOpen,
+    };
+  }, [debts, tab]);
+
   const isDebtTab = tab === "debt";
+  const error = localError || storeError;
 
   return (
-    <div className="space-y-6">
-      <header className="flex items-start justify-between gap-3">
+    <div className="space-y-4">
+      <header className="flex items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Hutang & Piutang</h1>
-          <p className="mt-1 text-sm muted">Catat pinjaman dan tagihan.</p>
+          <h1 className="text-lg font-bold tracking-tight sm:text-2xl">
+            Hutang & Piutang
+          </h1>
+          <p className="text-xs muted">Catat pinjaman & pantau cicilan.</p>
         </div>
         <button
           type="button"
           onClick={() => openNewDebt(tab)}
-          className="btn btn-primary"
+          className="btn btn-primary !py-2"
         >
           <PlusIcon className="size-4" />
-          <span className="hidden sm:inline">Tambah</span>
+          <span>Tambah</span>
         </button>
       </header>
 
       <div className="segmented">
         {(
           [
-            ["debt", "Hutang saya"],
-            ["receivable", "Piutang saya"],
-          ] as [DebtKind, string][]
-        ).map(([value, label]) => (
+            ["debt", "Hutang saya", debtOpenCount],
+            ["receivable", "Piutang saya", recvOpenCount],
+          ] as [DebtKind, string, number][]
+        ).map(([value, label, count]) => (
           <button
             key={value}
             type="button"
             onClick={() => setTab(value)}
             aria-pressed={tab === value}
           >
-            {label}
+            <span>{label}</span>
+            {count > 0 && (
+              <span className="rounded-full bg-[var(--surface-2)] px-1.5 py-0.5 text-[10px] font-bold">
+                {count}
+              </span>
+            )}
           </button>
         ))}
       </div>
 
       <section
-        className={`card p-5 ${
+        className={`card border-transparent p-4 ${
           isDebtTab ? "bg-[var(--amber-soft)]" : "bg-[var(--sky-soft)]"
         }`}
       >
-        <p className="text-xs font-medium muted">
+        <p className="text-xs font-semibold muted">
           {isDebtTab ? "Total yang harus saya bayar" : "Total yang harus ditagih"}
         </p>
         <p
-          className={`mt-1 text-2xl font-bold tabular ${
+          className={`mt-1 text-2xl font-bold tracking-tight tabular ${
             isDebtTab ? "text-[var(--amber)]" : "text-[var(--sky)]"
           }`}
         >
           {loading ? "..." : formatIDR(outstanding)}
         </p>
-        <p className="mt-1 text-xs muted">
-          {loading ? "" : `${open.length} belum lunas dari ${list.length} catatan`}
+        <p className="mt-0.5 text-xs muted">
+          {loading ? "" : `${openCount} belum lunas dari ${list.length} catatan`}
         </p>
       </section>
 
@@ -298,8 +318,8 @@ export default function DebtsPage() {
         <ErrorBox
           message={error}
           onRetry={() => {
-            setLoading(true);
-            load();
+            setLocalError(null);
+            refreshAll();
           }}
         />
       ) : loading ? (
@@ -329,66 +349,82 @@ export default function DebtsPage() {
             const paid = Math.min(d.paid_amount, d.amount);
             const remaining = d.amount - paid;
             const settled = isSettled(d);
+            const overdue = !settled && Boolean(d.due_date && d.due_date < today);
             const pct = Math.min(100, Math.round((paid / d.amount) * 100));
             const history = paymentsByDebt.get(d.id) ?? [];
+
             return (
-              <li key={d.id} className="card p-4">
+              <li key={d.id} className="cv-auto card p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="truncate font-semibold">{d.counterparty}</p>
-                    <p className="text-sm muted tabular">
+                    <p className="truncate text-sm font-bold sm:text-base">
+                      {d.counterparty}
+                    </p>
+                    <p className="mt-0.5 text-xs muted tabular">
                       {formatIDR(d.amount)}
-                      {d.due_date ? ` · jatuh tempo ${formatDate(d.due_date)}` : ""}
+                      {d.due_date ? (
+                        <span className={overdue ? " font-semibold text-[var(--danger)]" : ""}>
+                          {" "}
+                          · tempo {formatDate(d.due_date)}
+                        </span>
+                      ) : null}
                     </p>
                   </div>
                   <span
-                    className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${
+                    className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${
                       settled
                         ? "bg-[var(--brand-soft)] text-[var(--brand-strong)]"
-                        : "bg-[var(--surface-2)] text-[var(--muted)]"
+                        : overdue
+                          ? "bg-[var(--danger-soft)] text-[var(--danger)]"
+                          : "bg-[var(--surface-2)] muted"
                     }`}
                   >
                     {settled ? "Lunas" : `Sisa ${formatIDR(remaining)}`}
                   </span>
                 </div>
 
-                <div className="mt-3 h-2 overflow-hidden rounded-full bg-[var(--surface-2)]">
+                <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[var(--surface-2)]">
                   <div
                     className={`h-full rounded-full ${
-                      settled ? "bg-[var(--brand)]" : "bg-[var(--amber)]"
+                      settled
+                        ? "bg-[var(--brand)]"
+                        : isDebtTab
+                          ? "bg-[var(--amber)]"
+                          : "bg-[var(--sky)]"
                     }`}
                     style={{ width: `${pct}%` }}
                   />
                 </div>
-                <p className="mt-1 text-xs muted">
-                  Terbayar {formatIDR(paid)} dari {formatIDR(d.amount)}
-                </p>
+                <div className="mt-1 flex items-center justify-between text-[11px] muted tabular">
+                  <span>Terbayar {formatIDR(paid)}</span>
+                  <span>{pct}%</span>
+                </div>
 
-                {d.note && <p className="mt-2 text-sm muted">{d.note}</p>}
+                {d.note && <p className="mt-2 text-xs muted">{d.note}</p>}
 
                 {history.length > 0 && (
-                  <details className="mt-3">
-                    <summary className="cursor-pointer text-sm font-medium text-[var(--brand-strong)]">
+                  <details className="mt-3 border-t border-[var(--border)] pt-2.5">
+                    <summary className="cursor-pointer text-xs font-semibold text-[var(--brand-strong)]">
                       Riwayat pembayaran ({history.length})
                     </summary>
                     <ul className="mt-2 space-y-1.5">
                       {history.map((p) => (
                         <li
                           key={p.id}
-                          className="flex items-center justify-between gap-2 text-sm"
+                          className="flex items-center justify-between gap-2 text-xs"
                         >
                           <span className="min-w-0 truncate muted">
                             {formatDate(p.paid_on)}
                             {p.note ? ` · ${p.note}` : ""}
                           </span>
                           <div className="flex shrink-0 items-center gap-1">
-                            <span className="font-medium tabular">
+                            <span className="font-semibold tabular">
                               {formatIDR(p.amount)}
                             </span>
                             <button
                               type="button"
                               onClick={() => openEditPayment(d, p)}
-                              className="btn !border-0 !p-1.5"
+                              className="grid size-7 place-items-center rounded-lg muted hover:bg-[var(--hover)]"
                               aria-label="Edit pembayaran"
                             >
                               <EditIcon className="size-3.5" />
@@ -396,7 +432,7 @@ export default function DebtsPage() {
                             <button
                               type="button"
                               onClick={() => removePayment(p)}
-                              className="btn !border-0 !p-1.5 text-[var(--muted)] hover:text-[var(--danger)]"
+                              className="grid size-7 place-items-center rounded-lg muted hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
                               aria-label="Hapus pembayaran"
                             >
                               <TrashIcon className="size-3.5" />
@@ -408,20 +444,20 @@ export default function DebtsPage() {
                   </details>
                 )}
 
-                <div className="mt-4 flex gap-2">
+                <div className="mt-3.5 flex gap-2">
                   <button
                     type="button"
                     onClick={() => openPay(d)}
                     disabled={settled}
-                    className="btn btn-primary flex-1 !py-2 text-sm"
+                    className="btn btn-primary flex-1 !py-2 !text-xs"
                   >
                     <HandCoinsIcon className="size-4" />
-                    Bayar
+                    {settled ? "Sudah lunas" : "Catat bayar"}
                   </button>
                   <button
                     type="button"
                     onClick={() => openEditDebt(d)}
-                    className="btn btn-ghost !p-2"
+                    className="btn btn-subtle !p-2"
                     aria-label={`Edit ${d.counterparty}`}
                   >
                     <EditIcon className="size-4" />
@@ -429,7 +465,7 @@ export default function DebtsPage() {
                   <button
                     type="button"
                     onClick={() => removeDebt(d)}
-                    className="btn btn-ghost !p-2 text-[var(--muted)] hover:text-[var(--danger)]"
+                    className="btn btn-subtle !p-2 muted hover:text-[var(--danger)]"
                     aria-label={`Hapus ${d.counterparty}`}
                   >
                     <TrashIcon className="size-4" />
@@ -441,6 +477,7 @@ export default function DebtsPage() {
         </ul>
       )}
 
+      {/* Add / Edit Debt Sheet */}
       <Modal
         open={debtOpen}
         title={debtForm?.id ? "Edit catatan" : "Tambah catatan"}
@@ -474,6 +511,7 @@ export default function DebtsPage() {
                 id="counterparty"
                 type="text"
                 required
+                autoFocus={!debtForm.id}
                 maxLength={80}
                 value={debtForm.counterparty}
                 onChange={(e) =>
@@ -547,7 +585,7 @@ export default function DebtsPage() {
               <button
                 type="button"
                 onClick={() => setDebtOpen(false)}
-                className="btn btn-ghost flex-1"
+                className="btn btn-subtle flex-1"
               >
                 Batal
               </button>
@@ -559,6 +597,7 @@ export default function DebtsPage() {
         )}
       </Modal>
 
+      {/* Payment Sheet */}
       <Modal
         open={payOpen}
         title={payForm?.id ? "Edit pembayaran" : "Catat pembayaran"}
@@ -568,7 +607,7 @@ export default function DebtsPage() {
           <form onSubmit={savePayment} className="space-y-4">
             <p className="text-sm muted">
               {payForm.debt.counterparty} · sisa{" "}
-              <span className="font-semibold text-[var(--text)] tabular">
+              <span className="font-bold text-[var(--text)] tabular">
                 {formatIDR(payForm.debt.amount - payForm.debt.paid_amount)}
               </span>
             </p>
@@ -588,7 +627,7 @@ export default function DebtsPage() {
                     f ? { ...f, amount: formatAmountInput(e.target.value) } : f,
                   )
                 }
-                className="input"
+                className="input !text-lg font-bold tabular"
               />
             </div>
 
@@ -634,7 +673,7 @@ export default function DebtsPage() {
               <button
                 type="button"
                 onClick={() => setPayOpen(false)}
-                className="btn btn-ghost flex-1"
+                className="btn btn-subtle flex-1"
               >
                 Batal
               </button>

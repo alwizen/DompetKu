@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect } from "react";
+import { memo, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { formatIDR, formatDate, todayISO } from "@/lib/format";
 import { isSettled } from "@/lib/types";
 import type { Debt } from "@/lib/types";
+import { BellIcon } from "@/components/icons";
 
 function dayDiff(fromISO: string, toISO: string): number {
   const a = new Date(`${fromISO}T00:00:00`);
@@ -12,13 +13,17 @@ function dayDiff(fromISO: string, toISO: string): number {
   return Math.round((a.getTime() - b.getTime()) / 86_400_000);
 }
 
-export function ReminderCard({ debts }: { debts: Debt[] }) {
+export const ReminderCard = memo(function ReminderCard({ debts }: { debts: Debt[] }) {
   const today = todayISO();
-  const items = debts
-    .filter((d) => !isSettled(d) && d.due_date)
-    .map((d) => ({ debt: d, days: dayDiff(d.due_date as string, today) }))
-    .filter((x) => x.days <= 7)
-    .sort((a, b) => a.days - b.days);
+  const items = useMemo(
+    () =>
+      debts
+        .filter((d) => !isSettled(d) && d.due_date)
+        .map((d) => ({ debt: d, days: dayDiff(d.due_date as string, today) }))
+        .filter((x) => x.days <= 7)
+        .sort((a, b) => a.days - b.days),
+    [debts, today],
+  );
 
   useEffect(() => {
     if (items.length === 0) return;
@@ -49,54 +54,61 @@ export function ReminderCard({ debts }: { debts: Debt[] }) {
     }
   }
 
+  // Keep dashboard clean when there are no urgent reminders
+  if (items.length === 0) return null;
+
   return (
-    <section className="card p-5">
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="font-semibold">Pengingat</h2>
-        <Link
-          href="/debts"
-          className="text-xs font-medium text-[var(--brand-strong)] hover:underline"
-        >
-          Kelola
-        </Link>
+    <section className="card border-[var(--amber)]/30 bg-[var(--amber-soft)]/50 p-4">
+      <div className="mb-2.5 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <BellIcon className="size-4 text-[var(--amber)]" />
+          <h2 className="text-sm font-bold">
+            Pengingat jatuh tempo ({items.length})
+          </h2>
+        </div>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={enable}
+            className="text-xs font-medium muted hover:text-[var(--text)]"
+          >
+            Notifikasi
+          </button>
+          <Link
+            href="/debts"
+            className="text-xs font-semibold text-[var(--brand-strong)] hover:underline"
+          >
+            Lihat
+          </Link>
+        </div>
       </div>
 
-      {items.length === 0 ? (
-        <p className="text-sm muted">
-          Tidak ada tagihan yang jatuh tempo dalam 7 hari ke depan.
-        </p>
-      ) : (
-        <ul className="space-y-2">
-          {items.map(({ debt, days }) => (
-            <li
-              key={debt.id}
-              className="flex items-center justify-between gap-3 rounded-xl bg-[var(--surface-2)] px-3 py-2 text-sm"
-            >
-              <div className="min-w-0">
-                <p className="truncate font-medium">{debt.counterparty}</p>
-                <p className="text-xs muted">
-                  {days < 0
-                    ? `Terlambat ${-days} hari · ${formatDate(debt.due_date)}`
-                    : days === 0
-                      ? "Jatuh tempo hari ini"
-                      : `${days} hari lagi · ${formatDate(debt.due_date)}`}
-                </p>
-              </div>
-              <span className="shrink-0 font-semibold tabular text-[var(--amber)]">
-                {formatIDR(debt.amount - debt.paid_amount)}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <button
-        type="button"
-        onClick={enable}
-        className="btn btn-ghost mt-3 w-full !py-1.5 !text-xs"
-      >
-        Aktifkan notifikasi
-      </button>
+      <ul className="space-y-1.5">
+        {items.slice(0, 3).map(({ debt, days }) => (
+          <li
+            key={debt.id}
+            className="flex items-center justify-between gap-3 rounded-xl bg-[var(--surface)] px-3 py-2 text-xs sm:text-sm"
+          >
+            <div className="min-w-0">
+              <p className="truncate font-semibold">{debt.counterparty}</p>
+              <p
+                className={`text-[11px] ${
+                  days < 0 ? "font-semibold text-[var(--danger)]" : "muted"
+                }`}
+              >
+                {days < 0
+                  ? `Terlambat ${-days} hari · ${formatDate(debt.due_date)}`
+                  : days === 0
+                    ? "Jatuh tempo hari ini"
+                    : `${days} hari lagi · ${formatDate(debt.due_date)}`}
+              </p>
+            </div>
+            <span className="shrink-0 font-bold tabular text-[var(--amber)]">
+              {formatIDR(debt.amount - debt.paid_amount)}
+            </span>
+          </li>
+        ))}
+      </ul>
     </section>
   );
-}
+});

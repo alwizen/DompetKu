@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import {
   formatIDR,
@@ -10,16 +10,18 @@ import {
 import { Modal } from "@/components/Modal";
 import type { Budget } from "@/lib/types";
 
-export function BudgetCard({
+export const BudgetCard = memo(function BudgetCard({
   budgets,
   spent,
   categories,
   onSaved,
+  embedded = false,
 }: {
   budgets: Budget[];
   spent: Record<string, number>;
   categories: string[];
   onSaved: () => void;
+  embedded?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -53,21 +55,21 @@ export function BudgetCard({
 
     const supabase = createClient();
     if (rows.length > 0) {
-      const { error } = await supabase
+      const { error: err } = await supabase
         .from("budgets")
         .upsert(rows, { onConflict: "user_id,category" });
-      if (error) {
+      if (err) {
         setError("Gagal menyimpan anggaran.");
         setSaving(false);
         return;
       }
     }
     if (zeroed.length > 0) {
-      const { error } = await supabase
+      const { error: err } = await supabase
         .from("budgets")
         .delete()
         .in("category", zeroed);
-      if (error) {
+      if (err) {
         setError("Gagal menghapus anggaran.");
         setSaving(false);
         return;
@@ -79,50 +81,72 @@ export function BudgetCard({
     onSaved();
   }
 
-  const active = budgets
-    .map((b) => ({ ...b, spent: spent[b.category] ?? 0 }))
-    .sort((a, b) => b.spent / b.amount - a.spent / a.amount);
+  const active = useMemo(
+    () =>
+      budgets
+        .map((b) => ({ ...b, spent: spent[b.category] ?? 0 }))
+        .sort((a, b) => b.spent / b.amount - a.spent / a.amount),
+    [budgets, spent],
+  );
 
-  return (
-    <section className="card p-5">
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <h2 className="font-semibold">Anggaran bulan ini</h2>
+  const content = (
+    <>
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <p className="text-xs font-semibold uppercase tracking-wide muted">
+          {active.length > 0 ? `${active.length} kategori dipantau` : "Limit bulanan"}
+        </p>
         <button
           type="button"
           onClick={openEdit}
-          className="text-xs font-medium text-[var(--brand-strong)] hover:underline"
+          className="text-xs font-semibold text-[var(--brand-strong)] hover:underline"
         >
-          Atur
+          Atur limit
         </button>
       </div>
 
       {active.length === 0 ? (
-        <p className="py-4 text-sm muted">
-          Belum ada anggaran. Tekan “Atur” untuk menetapkan limit per kategori.
-        </p>
+        <div className="py-6 text-center">
+          <p className="text-sm muted">
+            Belum ada anggaran. Tetapkan limit per kategori agar pengeluaran terkendali.
+          </p>
+          <button
+            type="button"
+            onClick={openEdit}
+            className="btn btn-subtle mt-3 !py-1.5 !text-xs"
+          >
+            Atur anggaran
+          </button>
+        </div>
       ) : (
-        <ul className="space-y-3">
+        <ul className="space-y-3.5">
           {active.map((b) => {
             const over = b.spent > b.amount;
+            const warn = !over && b.spent / b.amount >= 0.8;
             const pct = Math.min(100, Math.round((b.spent / b.amount) * 100));
             return (
               <li key={b.id}>
                 <div className="flex items-baseline justify-between gap-2 text-sm">
-                  <span className="font-medium">{b.category}</span>
+                  <span className="truncate font-medium">{b.category}</span>
                   <span
-                    className={`tabular ${
+                    className={`shrink-0 text-xs font-semibold tabular ${
                       over
                         ? "text-[var(--expense-text)]"
-                        : "text-[var(--muted)]"
+                        : warn
+                          ? "text-[var(--amber)]"
+                          : "muted"
                     }`}
                   >
                     {formatIDR(b.spent)} / {formatIDR(b.amount)}
                   </span>
                 </div>
-                <div className="mt-1 h-2 overflow-hidden rounded-full bg-[var(--surface-2)]">
+                <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-[var(--surface-2)]">
                   <div
                     className={`h-full rounded-full ${
-                      over ? "bg-[var(--expense-text)]" : "bg-[var(--income-text)]"
+                      over
+                        ? "bg-[var(--expense-text)]"
+                        : warn
+                          ? "bg-[var(--amber)]"
+                          : "bg-[var(--income-text)]"
                     }`}
                     style={{ width: `${pct}%` }}
                   />
@@ -135,11 +159,10 @@ export function BudgetCard({
 
       <Modal open={open} title="Atur anggaran bulanan" onClose={() => setOpen(false)}>
         <form onSubmit={save} className="space-y-4">
-          <p className="text-sm muted">
-            Isi limit per kategori (kosongkan untuk menghapus). Anggaran berlaku
-            setiap bulan.
+          <p className="text-xs muted">
+            Isi limit per kategori (kosongkan untuk menghapus). Berlaku setiap bulan.
           </p>
-          <div className="max-h-[50vh] space-y-3 overflow-y-auto pr-1">
+          <div className="space-y-3">
             {categories.map((c) => (
               <div key={c}>
                 <label htmlFor={`budget-${c}`} className="label">
@@ -173,7 +196,7 @@ export function BudgetCard({
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="btn btn-ghost flex-1"
+              className="btn btn-subtle flex-1"
             >
               Batal
             </button>
@@ -183,6 +206,9 @@ export function BudgetCard({
           </div>
         </form>
       </Modal>
-    </section>
+    </>
   );
-}
+
+  if (embedded) return <div>{content}</div>;
+  return <section className="card p-4 sm:p-5">{content}</section>;
+});

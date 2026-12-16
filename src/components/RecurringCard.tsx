@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import {
   formatIDR,
@@ -10,6 +10,7 @@ import {
   parseAmountInput,
 } from "@/lib/format";
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from "@/lib/categories";
+import { useWalletData } from "@/lib/wallet-store";
 import { Modal } from "@/components/Modal";
 import { PlusIcon, EditIcon, TrashIcon } from "@/components/icons";
 import type {
@@ -37,29 +38,17 @@ const FREQ_LABEL: Record<RecurringFrequency, string> = {
 export function RecurringCard({
   customCategories,
   onChanged,
+  embedded = false,
 }: {
   customCategories: Category[];
   onChanged: () => void;
+  embedded?: boolean;
 }) {
-  const [rules, setRules] = useState<RecurringTransaction[]>([]);
+  const { recurring: rules, refreshRecurring } = useWalletData();
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<RuleForm | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    const supabase = createClient();
-    const { data } = await supabase
-      .from("recurring_transactions")
-      .select("*")
-      .order("created_at", { ascending: false });
-    setRules(data ?? []);
-  }, []);
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch data awal
-    load();
-  }, [load]);
 
   function openNew() {
     setForm({
@@ -118,7 +107,7 @@ export function RecurringCard({
     }
     setSaving(false);
     setOpen(false);
-    await load();
+    await refreshRecurring();
     onChanged();
   }
 
@@ -128,7 +117,7 @@ export function RecurringCard({
       .from("recurring_transactions")
       .update({ active: !r.active })
       .eq("id", r.id);
-    load();
+    await refreshRecurring();
     onChanged();
   }
 
@@ -136,7 +125,7 @@ export function RecurringCard({
     if (!window.confirm(`Hapus transaksi berulang "${r.category}"?`)) return;
     const supabase = createClient();
     await supabase.from("recurring_transactions").delete().eq("id", r.id);
-    load();
+    await refreshRecurring();
   }
 
   const categories = form
@@ -162,41 +151,46 @@ export function RecurringCard({
     );
   }
 
-  return (
-    <section className="card p-4">
+  const inner = (
+    <>
       <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="font-semibold">Transaksi berulang</h2>
-        <button type="button" onClick={openNew} className="btn btn-ghost !px-3 !py-1.5 !text-xs">
-          <PlusIcon className="size-4" />
+        <p className="text-xs muted">
+          Catat gaji, sewa, atau langganan otomatis tiap minggu/bulan.
+        </p>
+        <button
+          type="button"
+          onClick={openNew}
+          className="btn btn-primary shrink-0 !px-3 !py-1.5 !text-xs"
+        >
+          <PlusIcon className="size-3.5" />
           Tambah
         </button>
       </div>
 
       {rules.length === 0 ? (
-        <p className="text-sm muted">
-          Belum ada aturan berulang. Tambahkan untuk mencatat gaji, sewa, atau
-          langganan otomatis tiap periode.
+        <p className="py-6 text-center text-sm muted">
+          Belum ada aturan berulang.
         </p>
       ) : (
         <ul className="space-y-2">
           {rules.map((r) => (
             <li
               key={r.id}
-              className={`flex items-center gap-3 rounded-xl px-3 py-2 ${
-                r.active ? "bg-[var(--surface-2)]" : "opacity-60"
+              className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 ${
+                r.active ? "bg-[var(--surface-2)]" : "border border-[var(--border)] opacity-60"
               }`}
             >
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">
+                <p className="truncate text-sm font-semibold">
                   {r.category}
                   {r.note ? <span className="font-normal muted"> · {r.note}</span> : null}
                 </p>
-                <p className="text-xs muted">
+                <p className="text-[11px] muted">
                   {FREQ_LABEL[r.frequency]} · berikutnya {formatDate(r.next_date)}
                 </p>
               </div>
               <span
-                className={`shrink-0 text-sm font-semibold tabular ${
+                className={`shrink-0 text-xs font-bold tabular sm:text-sm ${
                   r.type === "income"
                     ? "text-[var(--income-text)]"
                     : "text-[var(--expense-text)]"
@@ -205,11 +199,11 @@ export function RecurringCard({
                 {r.type === "income" ? "+" : "-"}
                 {formatIDR(r.amount)}
               </span>
-              <div className="flex shrink-0 items-center gap-0.5">
+              <div className="flex shrink-0 items-center">
                 <button
                   type="button"
                   onClick={() => toggle(r)}
-                  className="btn !border-0 !p-1.5 text-xs"
+                  className="btn !border-0 !bg-transparent !px-2 !py-1 !text-[11px] muted"
                   aria-label={r.active ? "Nonaktifkan" : "Aktifkan"}
                 >
                   {r.active ? "Pause" : "Aktif"}
@@ -217,7 +211,7 @@ export function RecurringCard({
                 <button
                   type="button"
                   onClick={() => openEdit(r)}
-                  className="btn !border-0 !p-1.5"
+                  className="btn !border-0 !bg-transparent !p-1.5"
                   aria-label="Edit aturan"
                 >
                   <EditIcon className="size-4" />
@@ -225,7 +219,7 @@ export function RecurringCard({
                 <button
                   type="button"
                   onClick={() => remove(r)}
-                  className="btn !border-0 !p-1.5 text-[var(--muted)] hover:text-[var(--danger)]"
+                  className="btn !border-0 !bg-transparent !p-1.5 muted hover:text-[var(--danger)]"
                   aria-label="Hapus aturan"
                 >
                   <TrashIcon className="size-4" />
@@ -246,8 +240,8 @@ export function RecurringCard({
             <div className="segmented">
               {(
                 [
-                  ["income", "Uang masuk"],
                   ["expense", "Uang keluar"],
+                  ["income", "Uang masuk"],
                 ] as [TxType, string][]
               ).map(([value, label]) => (
                 <button
@@ -365,7 +359,7 @@ export function RecurringCard({
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="btn btn-ghost flex-1"
+                className="btn btn-subtle flex-1"
               >
                 Batal
               </button>
@@ -376,6 +370,9 @@ export function RecurringCard({
           </form>
         )}
       </Modal>
-    </section>
+    </>
   );
+
+  if (embedded) return <div>{inner}</div>;
+  return <section className="card p-4">{inner}</section>;
 }

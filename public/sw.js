@@ -1,4 +1,4 @@
-const CACHE = "dompetku-v1";
+const CACHE = "dompetku-v2";
 const PRECACHE = [
   "/offline",
   "/manifest.webmanifest",
@@ -40,15 +40,18 @@ self.addEventListener("fetch", (event) => {
 
   if (
     url.pathname.startsWith("/_next/static") ||
-    url.pathname.startsWith("/icons")
+    url.pathname.startsWith("/icons") ||
+    url.pathname.endsWith(".woff2")
   ) {
     event.respondWith(
       caches.match(req).then(
         (cached) =>
           cached ||
           fetch(req).then((res) => {
-            const copy = res.clone();
-            caches.open(CACHE).then((cache) => cache.put(req, copy));
+            if (res.ok) {
+              const copy = res.clone();
+              caches.open(CACHE).then((cache) => cache.put(req, copy));
+            }
             return res;
           }),
       ),

@@ -100,11 +100,11 @@ export function ManageCategoriesModal({
                 key={c.id}
                 className="flex items-center justify-between rounded-xl bg-[var(--surface-2)] px-3 py-2 text-sm"
               >
-                <span className="truncate">{c.name}</span>
+                <span className="truncate font-medium">{c.name}</span>
                 <button
                   type="button"
                   onClick={() => onDelete(c.id)}
-                  className="btn !border-0 !p-1.5 text-[var(--muted)] hover:text-[var(--danger)]"
+                  className="btn !border-0 !bg-transparent !p-1.5 muted hover:text-[var(--danger)]"
                   aria-label={`Hapus kategori ${c.name}`}
                 >
                   <TrashIcon className="size-4" />
@@ -116,8 +116,8 @@ export function ManageCategoriesModal({
       </div>
 
       <div className="mt-5 flex justify-end">
-        <button type="button" onClick={onClose} className="btn btn-ghost">
-          Tutup
+        <button type="button" onClick={onClose} className="btn btn-subtle w-full sm:w-auto">
+          Selesai
         </button>
       </div>
     </Modal>

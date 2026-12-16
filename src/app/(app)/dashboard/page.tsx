@@ -1,18 +1,32 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/client";
-import { formatIDR, formatDate, monthStartISO } from "@/lib/format";
-import type { Account, Budget, Category, Debt, Transaction } from "@/lib/types";
+import {
+  formatIDR,
+  formatCompactIDR,
+  formatDate,
+  formatMonthYear,
+  monthStartISO,
+} from "@/lib/format";
 import { isSettled } from "@/lib/types";
 import { EXPENSE_CATEGORIES } from "@/lib/categories";
+import { useWalletData } from "@/lib/wallet-store";
 import { EmptyState, ErrorBox, LoadingList } from "@/components/StateViews";
-import { SwapIcon, PlusIcon } from "@/components/icons";
+import {
+  ArrowDownLeftIcon,
+  ArrowUpRightIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  PlusIcon,
+  WalletIcon,
+} from "@/components/icons";
 import { CashflowChart } from "@/components/MonthlyChart";
 import { BudgetCard } from "@/components/BudgetCard";
 import { CategoryDonut } from "@/components/CategoryDonut";
 import { ReminderCard } from "@/components/ReminderCard";
+
+type AnalyticsTab = "cashflow" | "category" | "budget";
 
 function shiftMonth(value: string, delta: number): string {
   const [y, m] = value.split("-").map(Number);
@@ -21,270 +35,332 @@ function shiftMonth(value: string, delta: number): string {
 }
 
 export default function DashboardPage() {
-  const [txs, setTxs] = useState<Transaction[]>([]);
-  const [debts, setDebts] = useState<Debt[]>([]);
-  const [budgets, setBudgets] = useState<Budget[]>([]);
-  const [accounts, setAccounts] = useState<Account[]>([]);
-  const [customCategories, setCustomCategories] = useState<Category[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [name, setName] = useState("");
+  const {
+    userName,
+    transactions: txs,
+    debts,
+    budgets,
+    accounts,
+    categories: customCategories,
+    loading,
+    error,
+    refreshAll,
+    refreshBudgets,
+  } = useWalletData();
 
-  const currentMonth = monthStartISO().slice(0, 7);
+  const currentMonth = useMemo(() => monthStartISO().slice(0, 7), []);
   const [month, setMonth] = useState(currentMonth);
+  const [analyticsTab, setAnalyticsTab] = useState<AnalyticsTab>("cashflow");
 
-  const load = useCallback(async () => {
-    const supabase = createClient();
-    const [txRes, debtRes, budgetRes, catRes, accRes, userRes] = await Promise.all([
-      supabase.from("transactions").select("*").order("occurred_on", { ascending: false }),
-      supabase.from("debts").select("*"),
-      supabase.from("budgets").select("*"),
-      supabase.from("categories").select("*"),
-      supabase.from("accounts").select("*").order("created_at", { ascending: true }),
-      supabase.auth.getUser(),
-    ]);
-
-    if (txRes.error || debtRes.error) {
-      setError("Gagal memuat data. Periksa koneksi lalu coba lagi.");
-      setLoading(false);
-      return;
+  const {
+    balance,
+    accountBalances,
+    accountNameMap,
+    debtsOpenCount,
+    debtsRemaining,
+    recvOpenCount,
+    recvRemaining,
+  } = useMemo(() => {
+    const accBal = new Map<string, number>();
+    const accNames = new Map<string, string>();
+    let initSum = 0;
+    for (const a of accounts) {
+      initSum += a.initial_balance;
+      accBal.set(a.id, a.initial_balance);
+      accNames.set(a.id, a.name);
     }
 
-    setError(null);
-    setTxs(txRes.data ?? []);
-    setDebts(debtRes.data ?? []);
-    setBudgets(budgetRes.data ?? []);
-    setCustomCategories(catRes.data ?? []);
-    setAccounts(accRes.data ?? []);
-    const meta = userRes.data.user?.user_metadata;
-    setName((meta?.full_name as string) ?? (meta?.name as string) ?? "");
-    setLoading(false);
-  }, []);
+    let txNet = 0;
+    for (const t of txs) {
+      const delta = t.type === "income" ? t.amount : -t.amount;
+      txNet += delta;
+      if (t.account_id) {
+        accBal.set(t.account_id, (accBal.get(t.account_id) ?? 0) + delta);
+      }
+    }
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch data awal
-    load();
-  }, [load]);
+    let dCount = 0;
+    let dRem = 0;
+    let rCount = 0;
+    let rRem = 0;
+    for (const d of debts) {
+      if (isSettled(d)) continue;
+      const rem = d.amount - d.paid_amount;
+      if (d.kind === "debt") {
+        dCount++;
+        dRem += rem;
+      } else {
+        rCount++;
+        rRem += rem;
+      }
+    }
 
-  const initialTotal = accounts.reduce((s, a) => s + a.initial_balance, 0);
-  const balance =
-    initialTotal +
-    txs.reduce((s, t) => s + (t.type === "income" ? t.amount : -t.amount), 0);
+    return {
+      balance: initSum + txNet,
+      accountBalances: accBal,
+      accountNameMap: accNames,
+      debtsOpenCount: dCount,
+      debtsRemaining: dRem,
+      recvOpenCount: rCount,
+      recvRemaining: rRem,
+    };
+  }, [accounts, txs, debts]);
 
-  const accountBalances = new Map<string, number>();
-  for (const a of accounts) accountBalances.set(a.id, a.initial_balance);
-  for (const t of txs) {
-    if (!t.account_id) continue;
-    const cur = accountBalances.get(t.account_id) ?? 0;
-    accountBalances.set(
-      t.account_id,
-      cur + (t.type === "income" ? t.amount : -t.amount),
-    );
-  }
+  const { monthLabel, monthIncome, monthExpense, spent, donutData } = useMemo(() => {
+    const [my, mm] = month.split("-").map(Number);
+    const start = `${month}-01`;
+    const end = `${month}-${String(new Date(my, mm, 0).getDate()).padStart(2, "0")}`;
+    const label = formatMonthYear(my, mm - 1);
 
-  const debtsOpen = debts.filter((d) => d.kind === "debt" && !isSettled(d));
-  const debtsRemaining = debtsOpen.reduce((s, d) => s + (d.amount - d.paid_amount), 0);
-  const recvOpen = debts.filter((d) => d.kind === "receivable" && !isSettled(d));
-  const recvRemaining = recvOpen.reduce((s, d) => s + (d.amount - d.paid_amount), 0);
+    let inc = 0;
+    let exp = 0;
+    const byCat: Record<string, number> = {};
 
-  const [my, mm] = month.split("-").map(Number);
-  const monthStart = `${month}-01`;
-  const monthEnd = `${month}-${String(new Date(my, mm, 0).getDate()).padStart(2, "0")}`;
-  const monthLabel = new Intl.DateTimeFormat("id-ID", {
-    month: "long",
-    year: "numeric",
-  }).format(new Date(my, mm - 1, 1));
+    for (const t of txs) {
+      if (t.occurred_on < start || t.occurred_on > end) continue;
+      if (t.type === "income") {
+        inc += t.amount;
+      } else {
+        exp += t.amount;
+        byCat[t.category] = (byCat[t.category] ?? 0) + t.amount;
+      }
+    }
 
-  const monthTx = txs.filter(
-    (t) => t.occurred_on >= monthStart && t.occurred_on <= monthEnd,
+    const donut = Object.entries(byCat).map(([category, amount]) => ({
+      category,
+      amount,
+    }));
+
+    return {
+      monthLabel: label,
+      monthIncome: inc,
+      monthExpense: exp,
+      spent: byCat,
+      donutData: donut,
+    };
+  }, [month, txs]);
+
+  const budgetCategories = useMemo(
+    () =>
+      Array.from(
+        new Set([
+          ...EXPENSE_CATEGORIES,
+          ...customCategories.filter((c) => c.kind === "expense").map((c) => c.name),
+          ...budgets.map((b) => b.category),
+        ]),
+      ),
+    [customCategories, budgets],
   );
-  const monthIncome = monthTx
-    .filter((t) => t.type === "income")
-    .reduce((s, t) => s + t.amount, 0);
-  const monthExpense = monthTx
-    .filter((t) => t.type === "expense")
-    .reduce((s, t) => s + t.amount, 0);
 
-  const spent: Record<string, number> = {};
-  const expenseByCategory: Record<string, number> = {};
-  for (const t of monthTx) {
-    if (t.type !== "expense") continue;
-    spent[t.category] = (spent[t.category] ?? 0) + t.amount;
-    expenseByCategory[t.category] = (expenseByCategory[t.category] ?? 0) + t.amount;
-  }
-  const donutData = Object.entries(expenseByCategory).map(([category, amount]) => ({
-    category,
-    amount,
-  }));
-  const budgetCategories = Array.from(
-    new Set([
-      ...EXPENSE_CATEGORIES,
-      ...customCategories.filter((c) => c.kind === "expense").map((c) => c.name),
-      ...budgets.map((b) => b.category),
-    ]),
-  );
-
-  const recent = txs.slice(0, 6);
+  const recent = useMemo(() => txs.slice(0, 6), [txs]);
+  const firstName = userName ? userName.split(" ")[0] : "";
 
   return (
-    <div className="space-y-6">
-      <header className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">
-            {name ? `Halo, ${name.split(" ")[0]}` : "Dashboard"}
+    <div className="space-y-5">
+      {/* Compact Header with Month Picker */}
+      <header className="flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <h1 className="truncate text-lg font-bold tracking-tight sm:text-2xl">
+            {firstName ? `Halo, ${firstName}` : "Ringkasan"}
           </h1>
-          <p className="mt-1 muted text-sm">Ringkasan keuanganmu hari ini.</p>
+          <p className="text-xs muted">Pantau arus kas harianmu</p>
         </div>
-        <Link
-          href="/transactions?new=1"
-          className="btn btn-primary shrink-0"
-        >
-          <PlusIcon className="size-4" />
-          <span className="hidden sm:inline">Catat transaksi</span>
-        </Link>
+
+        <div className="flex shrink-0 items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-1 py-1">
+          <button
+            type="button"
+            onClick={() => setMonth((m) => shiftMonth(m, -1))}
+            className="grid size-7 place-items-center rounded-lg hover:bg-[var(--hover)]"
+            aria-label="Bulan sebelumnya"
+          >
+            <ChevronLeftIcon className="size-4" />
+          </button>
+          <span className="min-w-[6.2rem] text-center text-xs font-semibold">
+            {monthLabel}
+          </span>
+          <button
+            type="button"
+            onClick={() => setMonth((m) => shiftMonth(m, 1))}
+            disabled={month >= currentMonth}
+            className="grid size-7 place-items-center rounded-lg hover:bg-[var(--hover)] disabled:opacity-35"
+            aria-label="Bulan berikutnya"
+          >
+            <ChevronRightIcon className="size-4" />
+          </button>
+        </div>
       </header>
 
       {error ? (
-        <ErrorBox
-          message={error}
-          onRetry={() => {
-            setLoading(true);
-            load();
-          }}
-        />
+        <ErrorBox message={error} onRetry={refreshAll} />
       ) : (
         <>
-          <section className="clay-brand p-6 text-white">
-            <p className="text-sm text-white/75">Saldo saat ini</p>
-            <p className="mt-1 text-3xl font-bold tabular sm:text-4xl">
-              {loading ? "..." : formatIDR(balance)}
-            </p>
+          {/* Hero Balance Card */}
+          <section className="hero-card p-5">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-medium text-white/75">Total saldo</p>
+                <p className="mt-1 text-3xl font-bold tracking-tight tabular sm:text-4xl">
+                  {loading ? "Rp ..." : formatIDR(balance)}
+                </p>
+              </div>
+              <Link
+                href="/transactions?new=1"
+                className="hidden items-center gap-1.5 rounded-xl bg-white/15 px-3 py-2 text-xs font-semibold text-white hover:bg-white/25 sm:inline-flex"
+              >
+                <PlusIcon className="size-4" />
+                Catat
+              </Link>
+            </div>
+
+            <div className="mt-4 grid grid-cols-2 gap-2.5">
+              <div className="rounded-xl bg-black/15 px-3 py-2.5">
+                <div className="flex items-center gap-1.5 text-[11px] text-white/75">
+                  <ArrowDownLeftIcon className="size-3.5 text-emerald-300" />
+                  <span>Masuk</span>
+                </div>
+                <p className="mt-0.5 truncate text-sm font-bold tabular text-white sm:text-base">
+                  {loading ? "..." : formatIDR(monthIncome)}
+                </p>
+              </div>
+              <div className="rounded-xl bg-black/15 px-3 py-2.5">
+                <div className="flex items-center gap-1.5 text-[11px] text-white/75">
+                  <ArrowUpRightIcon className="size-3.5 text-rose-300" />
+                  <span>Keluar</span>
+                </div>
+                <p className="mt-0.5 truncate text-sm font-bold tabular text-white sm:text-base">
+                  {loading ? "..." : formatIDR(monthExpense)}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-3 flex items-center justify-between border-t border-white/15 pt-2.5 text-xs text-white/80">
+              <span>Selisih {monthLabel}</span>
+              <span className="font-bold tabular text-white">
+                {loading
+                  ? "..."
+                  : `${monthIncome - monthExpense >= 0 ? "+" : ""}${formatIDR(
+                      monthIncome - monthExpense,
+                    )}`}
+              </span>
+            </div>
           </section>
 
-          <section className="grid grid-cols-2 gap-3">
-            <Link
-              href="/debts"
-              className="card p-4 transition-colors hover:bg-[var(--surface-2)]"
-            >
-              <p className="text-xs font-medium muted">Hutang saya</p>
-              <p className="mt-1 text-lg font-bold tabular text-[var(--amber)]">
-                {loading ? "..." : formatIDR(debtsRemaining)}
-              </p>
-              <p className="mt-1 text-xs muted">
-                {loading ? "" : `${debtsOpen.length} belum lunas`}
-              </p>
-            </Link>
-            <Link
-              href="/debts"
-              className="card p-4 transition-colors hover:bg-[var(--surface-2)]"
-            >
-              <p className="text-xs font-medium muted">Piutang saya</p>
-              <p className="mt-1 text-lg font-bold tabular text-[var(--sky)]">
-                {loading ? "..." : formatIDR(recvRemaining)}
-              </p>
-              <p className="mt-1 text-xs muted">
-                {loading ? "" : `${recvOpen.length} belum lunas`}
-              </p>
-            </Link>
-          </section>
-
+          {/* Horizontal Swipeable Wallets Strip */}
           {accounts.length > 0 && (
-            <section className="card p-5">
-              <div className="mb-3 flex items-center justify-between gap-3">
-                <h2 className="font-semibold">Dompet</h2>
+            <section>
+              <div className="mb-2 flex items-center justify-between">
+                <h2 className="text-sm font-bold">Dompet</h2>
                 <Link
                   href="/accounts"
-                  className="text-xs font-medium text-[var(--brand-strong)] hover:underline"
+                  className="text-xs font-semibold text-[var(--brand-strong)] hover:underline"
                 >
                   Kelola
                 </Link>
               </div>
-              <ul className="space-y-2">
+              <div className="no-scrollbar -mx-4 flex snap-x gap-2.5 overflow-x-auto px-4 pb-1 lg:mx-0 lg:px-0">
                 {accounts.map((a) => (
-                  <li
+                  <Link
                     key={a.id}
-                    className="flex items-center justify-between gap-3 rounded-xl bg-[var(--surface-2)] px-3 py-2 text-sm"
+                    href="/accounts"
+                    className="card flex min-w-[9.5rem] shrink-0 snap-start flex-col justify-between gap-2 p-3 hover:bg-[var(--hover)]"
                   >
-                    <span className="min-w-0 truncate font-medium">{a.name}</span>
-                    <span className="shrink-0 font-semibold tabular">
-                      {formatIDR(accountBalances.get(a.id) ?? 0)}
-                    </span>
-                  </li>
+                    <div className="flex items-center gap-2">
+                      <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-[var(--brand-soft)] text-[var(--brand-strong)]">
+                        <WalletIcon className="size-3.5" />
+                      </span>
+                      <span className="truncate text-xs font-semibold">
+                        {a.name}
+                      </span>
+                    </div>
+                    <p className="text-sm font-bold tabular">
+                      {formatCompactIDR(accountBalances.get(a.id) ?? 0)}
+                    </p>
+                  </Link>
                 ))}
-              </ul>
+              </div>
             </section>
           )}
 
-          <ReminderCard debts={debts} />
-
-          <section className="card p-5">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-semibold">Ringkasan bulan</h2>
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => setMonth((m) => shiftMonth(m, -1))}
-                  className="btn btn-ghost !p-2"
-                  aria-label="Bulan sebelumnya"
-                >
-                  ‹
-                </button>
-                <span className="min-w-28 text-center text-sm font-medium">
-                  {monthLabel}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setMonth((m) => shiftMonth(m, 1))}
-                  disabled={month >= currentMonth}
-                  className="btn btn-ghost !p-2"
-                  aria-label="Bulan berikutnya"
-                >
-                  ›
-                </button>
-              </div>
-            </div>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <div className="clay-inset flex items-center justify-between gap-2 p-3 sm:block">
-                <p className="text-xs muted">Masuk</p>
-                <p className="text-sm font-semibold tabular text-[var(--income-text)] sm:mt-1">
-                  {loading ? "..." : formatIDR(monthIncome)}
-                </p>
-              </div>
-              <div className="clay-inset flex items-center justify-between gap-2 p-3 sm:block">
-                <p className="text-xs muted">Keluar</p>
-                <p className="text-sm font-semibold tabular text-[var(--expense-text)] sm:mt-1">
-                  {loading ? "..." : formatIDR(monthExpense)}
-                </p>
-              </div>
-              <div className="clay-inset flex items-center justify-between gap-2 p-3 sm:block">
-                <p className="text-xs muted">Selisih</p>
-                <p className="text-sm font-semibold tabular sm:mt-1">
-                  {loading ? "..." : formatIDR(monthIncome - monthExpense)}
-                </p>
-              </div>
-            </div>
+          {/* Compact Hutang & Piutang Strip */}
+          <section className="grid grid-cols-2 gap-2.5">
+            <Link
+              href="/debts"
+              className="card p-3.5 hover:bg-[var(--hover)]"
+            >
+              <p className="text-[11px] font-semibold muted">Hutang saya</p>
+              <p className="mt-1 truncate text-base font-bold tabular text-[var(--amber)] sm:text-lg">
+                {loading ? "..." : formatIDR(debtsRemaining)}
+              </p>
+              <p className="mt-0.5 text-[11px] muted">
+                {loading ? "" : `${debtsOpenCount} belum lunas`}
+              </p>
+            </Link>
+            <Link
+              href="/debts"
+              className="card p-3.5 hover:bg-[var(--hover)]"
+            >
+              <p className="text-[11px] font-semibold muted">Piutang saya</p>
+              <p className="mt-1 truncate text-base font-bold tabular text-[var(--sky)] sm:text-lg">
+                {loading ? "..." : formatIDR(recvRemaining)}
+              </p>
+              <p className="mt-0.5 text-[11px] muted">
+                {loading ? "" : `${recvOpenCount} belum lunas`}
+              </p>
+            </Link>
           </section>
 
-          <BudgetCard
-            budgets={budgets}
-            spent={spent}
-            categories={budgetCategories}
-            onSaved={load}
-          />
+          {/* Urgent Due-Date Reminders (renders only when due/overdue items exist) */}
+          <ReminderCard debts={debts} />
 
-          <CategoryDonut
-            title={`Pengeluaran per kategori · ${monthLabel}`}
-            data={donutData}
-          />
+          {/* Tabbed Analytics Card — renders only active panel for lean mobile DOM */}
+          <section className="card p-4 sm:p-5">
+            <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <h2 className="text-sm font-bold">Analitik & Anggaran</h2>
+              <div className="segmented sm:w-64">
+                {(
+                  [
+                    ["cashflow", "Arus kas"],
+                    ["category", "Kategori"],
+                    ["budget", "Anggaran"],
+                  ] as [AnalyticsTab, string][]
+                ).map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => setAnalyticsTab(value)}
+                    aria-pressed={analyticsTab === value}
+                    className="!py-1.5 !text-xs"
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
 
-          <CashflowChart transactions={txs} />
+            {analyticsTab === "cashflow" && (
+              <CashflowChart transactions={txs} embedded />
+            )}
+            {analyticsTab === "category" && (
+              <CategoryDonut data={donutData} embedded />
+            )}
+            {analyticsTab === "budget" && (
+              <BudgetCard
+                budgets={budgets}
+                spent={spent}
+                categories={budgetCategories}
+                onSaved={refreshBudgets}
+                embedded
+              />
+            )}
+          </section>
 
+          {/* Recent Transactions */}
           <section>
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="font-semibold">Transaksi terakhir</h2>
+            <div className="mb-2.5 flex items-center justify-between">
+              <h2 className="text-sm font-bold">Transaksi terakhir</h2>
               <Link
                 href="/transactions"
-                className="text-sm font-medium text-[var(--brand-strong)] hover:underline"
+                className="text-xs font-semibold text-[var(--brand-strong)] hover:underline"
               >
                 Lihat semua
               </Link>
@@ -297,45 +373,57 @@ export default function DashboardPage() {
                 title="Belum ada transaksi"
                 description="Mulai catat pemasukan atau pengeluaran pertamamu."
                 action={
-                  <Link href="/transactions" className="btn btn-primary">
+                  <Link href="/transactions?new=1" className="btn btn-primary">
+                    <PlusIcon className="size-4" />
                     Catat transaksi
                   </Link>
                 }
               />
             ) : (
               <ul className="card divide-y divide-[var(--border)] overflow-hidden">
-                {recent.map((t) => (
-                  <li key={t.id} className="flex items-center gap-3 px-4 py-3">
-                    <span
-                      className={`grid size-9 shrink-0 place-items-center rounded-lg ${
-                        t.type === "income"
-                          ? "bg-[var(--income-soft)] text-[var(--income-text)]"
-                          : "bg-[var(--expense-soft)] text-[var(--expense-text)]"
-                      }`}
-                    >
-                      <SwapIcon className="size-4" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium">
-                        {t.category}
-                        {t.note ? (
-                          <span className="font-normal muted"> · {t.note}</span>
-                        ) : null}
-                      </p>
-                      <p className="text-xs muted">{formatDate(t.occurred_on)}</p>
-                    </div>
-                    <span
-                      className={`shrink-0 text-sm font-semibold tabular ${
-                        t.type === "income"
-                          ? "text-[var(--income-text)]"
-                          : "text-[var(--expense-text)]"
-                      }`}
-                    >
-                      {t.type === "income" ? "+" : "-"}
-                      {formatIDR(t.amount)}
-                    </span>
-                  </li>
-                ))}
+                {recent.map((t) => {
+                  const isInc = t.type === "income";
+                  const accName = t.account_id ? accountNameMap.get(t.account_id) : null;
+                  return (
+                    <li key={t.id} className="cv-auto flex items-center gap-3 px-4 py-3">
+                      <span
+                        className={`grid size-9 shrink-0 place-items-center rounded-xl ${
+                          isInc
+                            ? "bg-[var(--income-soft)] text-[var(--income-text)]"
+                            : "bg-[var(--expense-soft)] text-[var(--expense-text)]"
+                        }`}
+                      >
+                        {isInc ? (
+                          <ArrowDownLeftIcon className="size-4" />
+                        ) : (
+                          <ArrowUpRightIcon className="size-4" />
+                        )}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold">
+                          {t.category}
+                          {t.note ? (
+                            <span className="font-normal muted"> · {t.note}</span>
+                          ) : null}
+                        </p>
+                        <p className="text-[11px] muted">
+                          {formatDate(t.occurred_on)}
+                          {accName ? ` · ${accName}` : ""}
+                        </p>
+                      </div>
+                      <span
+                        className={`shrink-0 text-sm font-bold tabular ${
+                          isInc
+                            ? "text-[var(--income-text)]"
+                            : "text-[var(--expense-text)]"
+                        }`}
+                      >
+                        {isInc ? "+" : "-"}
+                        {formatIDR(t.amount)}
+                      </span>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </section>
