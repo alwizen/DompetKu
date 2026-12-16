@@ -25,6 +25,7 @@ import { CashflowChart } from "@/components/MonthlyChart";
 import { BudgetCard } from "@/components/BudgetCard";
 import { CategoryDonut } from "@/components/CategoryDonut";
 import { ReminderCard } from "@/components/ReminderCard";
+import { TransactionModal } from "@/components/TransactionModal";
 
 type AnalyticsTab = "cashflow" | "category" | "budget";
 
@@ -51,6 +52,7 @@ export default function DashboardPage() {
   const currentMonth = useMemo(() => monthStartISO().slice(0, 7), []);
   const [month, setMonth] = useState(currentMonth);
   const [analyticsTab, setAnalyticsTab] = useState<AnalyticsTab>("cashflow");
+  const [txOpen, setTxOpen] = useState(false);
 
   const {
     balance,
@@ -203,13 +205,14 @@ export default function DashboardPage() {
                   {loading ? "Rp ..." : formatIDR(balance)}
                 </p>
               </div>
-              <Link
-                href="/transactions?new=1"
+              <button
+                type="button"
+                onClick={() => setTxOpen(true)}
                 className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-white/15 px-3 py-2 text-xs font-semibold text-white hover:bg-white/25"
               >
                 <PlusIcon className="size-4" />
                 Catat
-              </Link>
+              </button>
             </div>
 
             <div className="mt-4 grid grid-cols-2 gap-2.5">
@@ -373,10 +376,14 @@ export default function DashboardPage() {
                 title="Belum ada transaksi"
                 description="Mulai catat pemasukan atau pengeluaran pertamamu."
                 action={
-                  <Link href="/transactions?new=1" className="btn btn-primary">
+                  <button
+                    type="button"
+                    onClick={() => setTxOpen(true)}
+                    className="btn btn-primary"
+                  >
                     <PlusIcon className="size-4" />
                     Catat transaksi
-                  </Link>
+                  </button>
                 }
               />
             ) : (
@@ -429,6 +436,8 @@ export default function DashboardPage() {
           </section>
         </>
       )}
+
+      <TransactionModal open={txOpen} onClose={() => setTxOpen(false)} />
     </div>
   );
 }

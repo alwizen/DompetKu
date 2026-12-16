@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -9,8 +10,10 @@ import {
   LogoutIcon,
   WalletIcon,
   PlusIcon,
+  UserIcon,
 } from "@/components/icons";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { TransactionModal } from "@/components/TransactionModal";
 import { useWalletData } from "@/lib/wallet-store";
 
 const NAV_ITEMS = [
@@ -18,6 +21,7 @@ const NAV_ITEMS = [
   { href: "/transactions", label: "Transaksi", mobileLabel: "Transaksi", Icon: SwapIcon },
   { href: "/accounts", label: "Dompet", mobileLabel: "Dompet", Icon: WalletIcon },
   { href: "/debts", label: "Hutang & Piutang", mobileLabel: "Hutang", Icon: HandCoinsIcon },
+  { href: "/profile", label: "Saya", mobileLabel: "Saya", Icon: UserIcon },
 ];
 
 export function AppShell({
@@ -30,7 +34,10 @@ export function AppShell({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
-  const { syncing } = useWalletData();
+  const { userName, syncing } = useWalletData();
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const displayName = userName || name || "Pengguna";
+
   const isActive = (href: string) =>
     pathname === href || pathname.startsWith(`${href}/`);
 
@@ -50,13 +57,14 @@ export function AppShell({
           </div>
         </Link>
 
-        <Link
-          href="/transactions?new=1"
+        <button
+          type="button"
+          onClick={() => setQuickAddOpen(true)}
           className="btn btn-primary mt-6 w-full !py-2.5"
         >
           <PlusIcon className="size-4" />
           Catat transaksi
-        </Link>
+        </button>
 
         <nav className="mt-5 flex flex-col gap-1" aria-label="Navigasi utama">
           {NAV_ITEMS.map(({ href, label, Icon }) => (
@@ -75,12 +83,10 @@ export function AppShell({
 
         <div className="surface-inset mt-auto p-3">
           <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0 px-1">
-              <p className="truncate text-sm font-semibold">
-                {name || "Pengguna"}
-              </p>
+            <Link href="/profile" className="min-w-0 flex-1 px-1">
+              <p className="truncate text-sm font-semibold">{displayName}</p>
               <p className="truncate text-[11px] muted">{email}</p>
-            </div>
+            </Link>
             <ThemeToggle />
           </div>
           <form action="/auth/signout" method="post" className="mt-3">
@@ -112,18 +118,7 @@ export function AppShell({
               />
             )}
           </Link>
-          <div className="flex items-center gap-1.5">
-            <ThemeToggle />
-            <form action="/auth/signout" method="post">
-              <button
-                type="submit"
-                className="btn btn-ghost !border-0 !p-2"
-                aria-label="Keluar"
-              >
-                <LogoutIcon className="size-[18px] muted" />
-              </button>
-            </form>
-          </div>
+          <ThemeToggle />
         </header>
 
         <main className="pb-nav-safe mx-auto w-full max-w-2xl flex-1 px-4 pt-4 lg:max-w-3xl lg:px-8 lg:pt-8">
@@ -131,12 +126,12 @@ export function AppShell({
         </main>
       </div>
 
-      {/* Mobile Bottom Navigation Bar: 4 clean tabs, opaque surface */}
+      {/* Mobile Bottom Navigation Bar: 5 clean tabs, opaque surface */}
       <nav
         className="fixed inset-x-0 bottom-0 z-20 border-t border-[var(--border)] bg-[var(--surface)] pb-safe lg:hidden"
         aria-label="Navigasi utama"
       >
-        <div className="mx-auto grid h-16 max-w-md grid-cols-4 items-center gap-1 px-3 py-1.5">
+        <div className="mx-auto grid h-16 max-w-md grid-cols-5 items-center gap-0.5 px-2 py-1.5">
           {NAV_ITEMS.map(({ href, mobileLabel, Icon }) => (
             <Link
               key={href}
@@ -151,6 +146,11 @@ export function AppShell({
           ))}
         </div>
       </nav>
+
+      <TransactionModal
+        open={quickAddOpen}
+        onClose={() => setQuickAddOpen(false)}
+      />
     </div>
   );
 }

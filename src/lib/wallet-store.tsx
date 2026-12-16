@@ -40,6 +40,7 @@ interface WalletContextValue {
   userId: string;
   userName: string;
   userEmail: string;
+  setUserName: (name: string) => void;
   transactions: Transaction[];
   accounts: Account[];
   debts: Debt[];
@@ -100,7 +101,7 @@ function writeCache(userId: string, snapshot: Omit<CachedSnapshot, "v" | "savedA
 
 export function WalletDataProvider({
   userId,
-  userName,
+  userName: initialUserName,
   userEmail,
   children,
 }: {
@@ -109,6 +110,7 @@ export function WalletDataProvider({
   userEmail: string;
   children: React.ReactNode;
 }) {
+  const [userName, setUserName] = useState(initialUserName);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [debts, setDebts] = useState<Debt[]>([]);
@@ -296,6 +298,7 @@ export function WalletDataProvider({
       userId,
       userName,
       userEmail,
+      setUserName,
       transactions,
       accounts,
       debts,
@@ -325,6 +328,7 @@ export function WalletDataProvider({
       userId,
       userName,
       userEmail,
+      setUserName,
       transactions,
       accounts,
       debts,

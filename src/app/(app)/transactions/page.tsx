@@ -8,10 +8,7 @@ import {
   formatGroupDate,
   todayISO,
   yesterdayISO,
-  formatAmountInput,
-  parseAmountInput,
 } from "@/lib/format";
-import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from "@/lib/categories";
 import {
   EXPORT_RANGES,
   exportCsv,
@@ -24,7 +21,7 @@ import { parseTransactionRows } from "@/lib/csv";
 import { useWalletData } from "@/lib/wallet-store";
 import type { Transaction, TxType } from "@/lib/types";
 import { Modal } from "@/components/Modal";
-import { ManageCategoriesModal } from "@/components/ManageCategoriesModal";
+import { TransactionModal } from "@/components/TransactionModal";
 import { RecurringCard } from "@/components/RecurringCard";
 import { EmptyState, ErrorBox, LoadingList } from "@/components/StateViews";
 import {
@@ -40,27 +37,7 @@ import {
 
 type Filter = "all" | TxType;
 
-interface FormState {
-  id: string | null;
-  type: TxType;
-  amount: string;
-  category: string;
-  note: string;
-  occurred_on: string;
-  account_id: string;
-}
-
 const PAGE_SIZE = 40;
-
-const emptyForm = (): FormState => ({
-  id: null,
-  type: "expense",
-  amount: "",
-  category: EXPENSE_CATEGORIES[0],
-  note: "",
-  occurred_on: todayISO(),
-  account_id: "",
-});
 
 export default function TransactionsPage() {
   const {
@@ -72,7 +49,6 @@ export default function TransactionsPage() {
     error: storeError,
     setTransactions,
     refreshTransactions,
-    refreshCategories,
     refreshAll,
   } = useWalletData();
 
@@ -85,60 +61,36 @@ export default function TransactionsPage() {
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
-  // Compact drawers/sheets for secondary tools (keeps transaction list above the fold!)
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [recurringOpen, setRecurringOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
-
-  const [catOpen, setCatOpen] = useState(false);
-  const [catError, setCatError] = useState<string | null>(null);
 
   const [exportRange, setExportRange] = useState<ExportRange>("30d");
   const [exportFrom, setExportFrom] = useState(todayISO);
   const [exportTo, setExportTo] = useState(todayISO);
   const [importMsg, setImportMsg] = useState<string | null>(null);
 
-  const [open, setOpen] = useState(false);
-  const [form, setForm] = useState<FormState>(emptyForm);
-  const [saving, setSaving] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
+  const [txOpen, setTxOpen] = useState(false);
+  const [editingTx, setEditingTx] = useState<Transaction | null>(null);
 
   function openNew() {
-    setForm(emptyForm());
-    setFormError(null);
-    setOpen(true);
+    setEditingTx(null);
+    setTxOpen(true);
+  }
+
+  function openEdit(t: Transaction) {
+    setEditingTx(t);
+    setTxOpen(true);
   }
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get("new") === "1") {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- open form from quick-add button
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- support direct ?new=1 deep link
       openNew();
       window.history.replaceState({}, "", "/transactions");
     }
   }, []);
-
-  async function addCategory(kind: TxType, name: string) {
-    setCatError(null);
-    const supabase = createClient();
-    const { error } = await supabase.from("categories").insert({ kind, name });
-    if (error) {
-      setCatError("Gagal menambah kategori. Coba lagi.");
-      return;
-    }
-    refreshCategories();
-  }
-
-  async function deleteCategory(id: string) {
-    setCatError(null);
-    const supabase = createClient();
-    const { error } = await supabase.from("categories").delete().eq("id", id);
-    if (error) {
-      setCatError("Gagal menghapus kategori.");
-      return;
-    }
-    refreshCategories();
-  }
 
   async function handleImport(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -165,74 +117,11 @@ export default function TransactionsPage() {
     refreshTransactions();
   }
 
-  function openEdit(t: Transaction) {
-    setForm({
-      id: t.id,
-      type: t.type,
-      amount: formatAmountInput(String(t.amount)),
-      category: t.category,
-      note: t.note ?? "",
-      occurred_on: t.occurred_on,
-      account_id: t.account_id ?? "",
-    });
-    setFormError(null);
-    setOpen(true);
-  }
-
-  function setType(type: TxType) {
-    const list = [
-      ...(type === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES),
-      ...customCategories.filter((c) => c.kind === type).map((c) => c.name),
-    ];
-    setForm((f) => ({
-      ...f,
-      type,
-      category: list.includes(f.category) ? f.category : list[0],
-    }));
-  }
-
-  async function save(e: React.FormEvent) {
-    e.preventDefault();
-    const amount = parseAmountInput(form.amount);
-    if (!Number.isFinite(amount) || amount <= 0) {
-      setFormError("Jumlah harus lebih dari 0.");
-      return;
-    }
-    if (!form.category) {
-      setFormError("Pilih kategori.");
-      return;
-    }
-    setSaving(true);
-    setFormError(null);
-    const supabase = createClient();
-    const payload = {
-      type: form.type,
-      amount: Math.round(amount),
-      category: form.category,
-      note: form.note.trim() || null,
-      occurred_on: form.occurred_on,
-      account_id: form.account_id || null,
-    };
-    const res = form.id
-      ? await supabase.from("transactions").update(payload).eq("id", form.id)
-      : await supabase.from("transactions").insert(payload);
-    if (res.error) {
-      setFormError("Gagal menyimpan. Coba lagi.");
-      setSaving(false);
-      return;
-    }
-    setSaving(false);
-    setOpen(false);
-    refreshTransactions();
-  }
-
   async function remove(t: Transaction) {
     if (!window.confirm("Hapus transaksi ini? Tindakan ini tidak bisa dibatalkan."))
       return;
-    // Optimistic removal for instant feel
     const prevTxs = txs;
     setTransactions((prev) => prev.filter((x) => x.id !== t.id));
-    setOpen(false);
 
     const supabase = createClient();
     const { error } = await supabase.from("transactions").delete().eq("id", t.id);
@@ -309,18 +198,6 @@ export default function TransactionsPage() {
     }
     return Array.from(map.values());
   }, [visibleSlice]);
-
-  const defaultCategories =
-    form.type === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
-  const formCategories = useMemo(
-    () => [
-      ...defaultCategories,
-      ...customCategories
-        .filter((c) => c.kind === form.type && !defaultCategories.includes(c.name))
-        .map((c) => c.name),
-    ],
-    [defaultCategories, customCategories, form.type],
-  );
 
   const exportRows = useMemo(
     () => (toolsOpen ? filterByRange(txs, exportRange, exportFrom, exportTo) : []),
@@ -658,157 +535,14 @@ export default function TransactionsPage() {
         </div>
       )}
 
-      {/* Add / Edit Transaction Sheet */}
-      <Modal
-        open={open}
-        title={form.id ? "Edit transaksi" : "Tambah transaksi"}
-        onClose={() => setOpen(false)}
-      >
-        <form onSubmit={save} className="space-y-4">
-          <div className="segmented">
-            {(
-              [
-                ["expense", "Uang keluar"],
-                ["income", "Uang masuk"],
-              ] as [TxType, string][]
-            ).map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                onClick={() => setType(value)}
-                aria-pressed={form.type === value}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+      {/* Add / Edit Transaction Modal */}
+      <TransactionModal
+        open={txOpen}
+        transaction={editingTx}
+        onClose={() => setTxOpen(false)}
+      />
 
-          <div>
-            <label htmlFor="amount" className="label">
-              Jumlah (Rp)
-            </label>
-            <input
-              id="amount"
-              type="text"
-              inputMode="numeric"
-              required
-              autoFocus={!form.id}
-              value={form.amount}
-              onChange={(e) =>
-                setForm((f) => ({ ...f, amount: formatAmountInput(e.target.value) }))
-              }
-              placeholder="Contoh: 50.000"
-              className="input !text-lg font-bold tabular"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <div className="flex items-center justify-between">
-                <label htmlFor="category" className="label">
-                  Kategori
-                </label>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCatError(null);
-                    setCatOpen(true);
-                  }}
-                  className="mb-1 text-xs font-semibold text-[var(--brand-strong)] hover:underline"
-                >
-                  Kelola
-                </button>
-              </div>
-              <select
-                id="category"
-                value={form.category}
-                onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
-                className="select"
-              >
-                {formCategories.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label htmlFor="date" className="label">
-                Tanggal
-              </label>
-              <input
-                id="date"
-                type="date"
-                required
-                value={form.occurred_on}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, occurred_on: e.target.value }))
-                }
-                className="input"
-              />
-            </div>
-          </div>
-
-          {accounts.length > 0 && (
-            <div>
-              <label htmlFor="account" className="label">
-                Dompet (opsional)
-              </label>
-              <select
-                id="account"
-                value={form.account_id}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, account_id: e.target.value }))
-                }
-                className="select"
-              >
-                <option value="">Tanpa dompet</option>
-                {accounts.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          <div>
-            <label htmlFor="note" className="label">
-              Catatan (opsional)
-            </label>
-            <input
-              id="note"
-              type="text"
-              value={form.note}
-              onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))}
-              placeholder="Contoh: makan siang tim"
-              className="input"
-              maxLength={120}
-            />
-          </div>
-
-          {formError && (
-            <p role="alert" className="text-sm text-[var(--danger)]">
-              {formError}
-            </p>
-          )}
-
-          <div className="flex gap-2 pt-1">
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              className="btn btn-subtle flex-1"
-            >
-              Batal
-            </button>
-            <button type="submit" disabled={saving} className="btn btn-primary flex-1">
-              {saving ? "Menyimpan..." : "Simpan"}
-            </button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* Recurring Rules Sheet */}
+      {/* Recurring Rules Modal */}
       <Modal
         open={recurringOpen}
         title="Transaksi berulang"
@@ -821,7 +555,7 @@ export default function TransactionsPage() {
         />
       </Modal>
 
-      {/* Export & Import Sheet */}
+      {/* Export & Import Modal */}
       <Modal
         open={toolsOpen}
         title="Export & Import"
@@ -921,15 +655,6 @@ export default function TransactionsPage() {
           </div>
         </div>
       </Modal>
-
-      <ManageCategoriesModal
-        open={catOpen}
-        onClose={() => setCatOpen(false)}
-        categories={customCategories}
-        onAdd={addCategory}
-        onDelete={deleteCategory}
-        error={catError}
-      />
     </div>
   );
 }

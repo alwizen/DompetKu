@@ -39,7 +39,7 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -50,12 +50,9 @@ export function Modal({
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}
-        className="flex max-h-[90dvh] w-full max-w-md flex-col rounded-t-3xl border border-[var(--border)] bg-[var(--surface)] outline-none pb-safe sm:rounded-2xl"
+        className="flex max-h-[88dvh] w-full max-w-md flex-col rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-xl outline-none"
       >
-        <div className="flex justify-center pt-2.5 sm:hidden">
-          <span className="h-1 w-10 rounded-full bg-[var(--border)]" />
-        </div>
-        <div className="flex items-center justify-between px-5 pt-3 pb-3 sm:pt-4">
+        <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-3.5">
           <h2 className="text-base font-bold">{title}</h2>
           <button
             type="button"
@@ -66,7 +63,7 @@ export function Modal({
             <XIcon className="size-4" />
           </button>
         </div>
-        <div className="overflow-y-auto px-5 pb-5">{children}</div>
+        <div className="overflow-y-auto p-5">{children}</div>
       </div>
     </div>
   );
