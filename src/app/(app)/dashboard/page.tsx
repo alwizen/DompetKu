@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import {
   formatIDR,
@@ -18,6 +18,8 @@ import {
   ArrowUpRightIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  EyeIcon,
+  EyeOffIcon,
   PlusIcon,
   WalletIcon,
 } from "@/components/icons";
@@ -28,6 +30,36 @@ import { ReminderCard } from "@/components/ReminderCard";
 import { TransactionModal } from "@/components/TransactionModal";
 
 type AnalyticsTab = "cashflow" | "category" | "budget";
+
+const HIDE_BALANCE_KEY = "dompetku-hide-balance";
+const hideListeners = new Set<() => void>();
+
+function subscribeHideBalance(cb: () => void) {
+  hideListeners.add(cb);
+  return () => {
+    hideListeners.delete(cb);
+  };
+}
+
+function getHideBalanceSnapshot(): boolean {
+  try {
+    return window.localStorage.getItem(HIDE_BALANCE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function toggleHideBalance() {
+  const next = !getHideBalanceSnapshot();
+  try {
+    window.localStorage.setItem(HIDE_BALANCE_KEY, next ? "1" : "0");
+  } catch {
+    // ignore
+  }
+  hideListeners.forEach((cb) => cb());
+}
+
+const MASK = "Rp ••••••";
 
 function shiftMonth(value: string, delta: number): string {
   const [y, m] = value.split("-").map(Number);
@@ -53,6 +85,11 @@ export default function DashboardPage() {
   const [month, setMonth] = useState(currentMonth);
   const [analyticsTab, setAnalyticsTab] = useState<AnalyticsTab>("cashflow");
   const [txOpen, setTxOpen] = useState(false);
+  const hideBalance = useSyncExternalStore(
+    subscribeHideBalance,
+    getHideBalanceSnapshot,
+    () => false,
+  );
 
   const {
     balance,
@@ -199,10 +236,25 @@ export default function DashboardPage() {
           {/* Hero Balance Card */}
           <section className="hero-card p-5">
             <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-xs font-medium text-white/75">Total saldo</p>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <p className="text-xs font-medium text-white/75">Total saldo</p>
+                  <button
+                    type="button"
+                    onClick={toggleHideBalance}
+                    aria-pressed={hideBalance}
+                    aria-label={hideBalance ? "Tampilkan saldo" : "Sembunyikan saldo"}
+                    className="grid size-6 place-items-center rounded-md text-white/75 hover:bg-white/15 hover:text-white"
+                  >
+                    {hideBalance ? (
+                      <EyeOffIcon className="size-4" />
+                    ) : (
+                      <EyeIcon className="size-4" />
+                    )}
+                  </button>
+                </div>
                 <p className="mt-1 text-3xl font-bold tracking-tight tabular sm:text-4xl">
-                  {loading ? "Rp ..." : formatIDR(balance)}
+                  {loading ? "Rp ..." : hideBalance ? MASK : formatIDR(balance)}
                 </p>
               </div>
               <button
@@ -222,7 +274,7 @@ export default function DashboardPage() {
                   <span>Masuk</span>
                 </div>
                 <p className="mt-0.5 truncate text-sm font-bold tabular text-white sm:text-base">
-                  {loading ? "..." : formatIDR(monthIncome)}
+                  {loading ? "..." : hideBalance ? MASK : formatIDR(monthIncome)}
                 </p>
               </div>
               <div className="rounded-xl bg-black/15 px-3 py-2.5">
@@ -231,7 +283,7 @@ export default function DashboardPage() {
                   <span>Keluar</span>
                 </div>
                 <p className="mt-0.5 truncate text-sm font-bold tabular text-white sm:text-base">
-                  {loading ? "..." : formatIDR(monthExpense)}
+                  {loading ? "..." : hideBalance ? MASK : formatIDR(monthExpense)}
                 </p>
               </div>
             </div>
@@ -241,9 +293,11 @@ export default function DashboardPage() {
               <span className="font-bold tabular text-white">
                 {loading
                   ? "..."
-                  : `${monthIncome - monthExpense >= 0 ? "+" : ""}${formatIDR(
-                      monthIncome - monthExpense,
-                    )}`}
+                  : hideBalance
+                    ? MASK
+                    : `${monthIncome - monthExpense >= 0 ? "+" : ""}${formatIDR(
+                        monthIncome - monthExpense,
+                      )}`}
               </span>
             </div>
           </section>
@@ -276,7 +330,9 @@ export default function DashboardPage() {
                       </span>
                     </div>
                     <p className="text-sm font-bold tabular">
-                      {formatCompactIDR(accountBalances.get(a.id) ?? 0)}
+                      {hideBalance
+                        ? MASK
+                        : formatCompactIDR(accountBalances.get(a.id) ?? 0)}
                     </p>
                   </Link>
                 ))}
@@ -292,7 +348,7 @@ export default function DashboardPage() {
             >
               <p className="text-[11px] font-semibold muted">Hutang saya</p>
               <p className="mt-1 truncate text-base font-bold tabular text-[var(--amber)] sm:text-lg">
-                {loading ? "..." : formatIDR(debtsRemaining)}
+                {loading ? "..." : hideBalance ? MASK : formatIDR(debtsRemaining)}
               </p>
               <p className="mt-0.5 text-[11px] muted">
                 {loading ? "" : `${debtsOpenCount} belum lunas`}
@@ -304,7 +360,7 @@ export default function DashboardPage() {
             >
               <p className="text-[11px] font-semibold muted">Piutang saya</p>
               <p className="mt-1 truncate text-base font-bold tabular text-[var(--sky)] sm:text-lg">
-                {loading ? "..." : formatIDR(recvRemaining)}
+                {loading ? "..." : hideBalance ? MASK : formatIDR(recvRemaining)}
               </p>
               <p className="mt-0.5 text-[11px] muted">
                 {loading ? "" : `${recvOpenCount} belum lunas`}
