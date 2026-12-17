@@ -140,7 +140,7 @@ export default async function Home() {
 
       <footer className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-2 px-5 pb-10 text-xs muted sm:flex-row">
         <span>
-          Dibuat di Tegal dengan <span className="text-rose-500">♥</span>{" "}
+          Dibuat dengan <span className="text-rose-500">♥</span> di Tegal -{" "}
           <a
             href="https://solu8i.tech"
             target="_blank"

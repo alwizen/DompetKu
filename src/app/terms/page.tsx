@@ -83,7 +83,7 @@ export default function TermsPage() {
 
           <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] pt-4 text-xs muted">
             <span>
-              Dibuat di Tegal dengan <span className="text-rose-500">♥</span>{" "}
+              Dibuat dengan <span className="text-rose-500">♥</span> di Tegal -{" "}
               <a
                 href="https://solu8i.tech"
                 target="_blank"

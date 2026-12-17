@@ -313,7 +313,7 @@ export default function ProfilePage() {
           </Link>
         </div>
         <p>
-          Dibuat di Tegal dengan <span className="text-rose-500">♥</span>{" "}
+          Dibuat dengan <span className="text-rose-500">♥</span> di Tegal -{" "}
           <a
             href="https://solu8i.tech"
             target="_blank"
