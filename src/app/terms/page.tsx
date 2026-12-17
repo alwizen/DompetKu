@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { WalletIcon, ChevronLeftIcon } from "@/components/icons";
+import { WalletIcon } from "@/components/icons";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { BackButton } from "@/components/BackButton";
 
 export const metadata: Metadata = {
   title: "Syarat & Ketentuan",
@@ -20,10 +21,7 @@ export default function TermsPage() {
         </Link>
         <div className="flex items-center gap-2">
           <ThemeToggle />
-          <Link href="/" className="btn btn-subtle !py-2 !text-xs">
-            <ChevronLeftIcon className="size-4" />
-            Kembali
-          </Link>
+          <BackButton />
         </div>
       </header>
 
@@ -84,7 +82,17 @@ export default function TermsPage() {
           </section>
 
           <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] pt-4 text-xs muted">
-            <span>Dompetku · Catatan Keuangan Pribadi</span>
+            <span>
+              Dibuat di Tegal dengan <span className="text-rose-500">♥</span>{" "}
+              <a
+                href="https://solu8i.tech"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-[var(--text)] hover:text-[var(--brand-strong)] hover:underline"
+              >
+                solu8i.tech
+              </a>
+            </span>
             <Link
               href="/privacy"
               className="font-semibold text-[var(--brand-strong)] hover:underline"

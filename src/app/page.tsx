@@ -61,8 +61,7 @@ export default async function Home() {
             </h1>
             <p className="mt-4 max-w-md text-sm leading-relaxed muted sm:text-base">
               Catat pemasukan, pengeluaran, hutang, dan piutang dengan rapi.
-              Saldo, anggaran, dan laporan siap kapan saja — langsung dari HP atau
-              browser.
+              Saldo, anggaran, dan laporan siap kapan saja.
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
               <Link
@@ -71,15 +70,7 @@ export default async function Home() {
               >
                 {authed ? "Lanjut ke dashboard" : "Mulai gratis dengan Google"}
               </Link>
-              {!authed && (
-                <Link href="/login" className="btn btn-ghost !px-5 !py-3">
-                  Sudah punya akun
-                </Link>
-              )}
             </div>
-            <p className="mt-3 text-xs muted">
-              Tanpa password baru · cukup akun Google
-            </p>
           </div>
 
           <div className="space-y-3">
@@ -148,7 +139,17 @@ export default async function Home() {
       </main>
 
       <footer className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-2 px-5 pb-10 text-xs muted sm:flex-row">
-        <span>Dompetku · catatan keuangan harian yang ringan & cepat.</span>
+        <span>
+          Dibuat di Tegal dengan <span className="text-rose-500">♥</span>{" "}
+          <a
+            href="https://solu8i.tech"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-semibold text-[var(--text)] hover:text-[var(--brand-strong)] hover:underline"
+          >
+            solu8i.tech
+          </a>
+        </span>
         <div className="flex items-center gap-4">
           <Link href="/privacy" className="hover:text-[var(--text)] hover:underline">
             Kebijakan Privasi

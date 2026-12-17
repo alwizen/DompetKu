@@ -302,14 +302,27 @@ export default function ProfilePage() {
         </form>
       </section>
 
-      <footer className="flex items-center justify-center gap-4 pt-1 text-xs muted">
-        <Link href="/privacy" className="hover:text-[var(--text)] hover:underline">
-          Kebijakan Privasi
-        </Link>
-        <span>·</span>
-        <Link href="/terms" className="hover:text-[var(--text)] hover:underline">
-          Syarat & Ketentuan
-        </Link>
+      <footer className="space-y-2 pt-1 text-center text-xs muted">
+        <div className="flex items-center justify-center gap-4">
+          <Link href="/privacy" className="hover:text-[var(--text)] hover:underline">
+            Kebijakan Privasi
+          </Link>
+          <span>·</span>
+          <Link href="/terms" className="hover:text-[var(--text)] hover:underline">
+            Syarat & Ketentuan
+          </Link>
+        </div>
+        <p>
+          Dibuat di Tegal dengan <span className="text-rose-500">♥</span>{" "}
+          <a
+            href="https://solu8i.tech"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-semibold text-[var(--text)] hover:text-[var(--brand-strong)] hover:underline"
+          >
+            solu8i.tech
+          </a>
+        </p>
       </footer>
     </div>
   );
