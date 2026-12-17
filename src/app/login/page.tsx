@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { GoogleIcon, WalletIcon } from "@/components/icons";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -111,8 +112,21 @@ export default function LoginPage() {
           </button>
 
           <p className="mt-6 text-center text-xs leading-relaxed muted">
-            Dengan masuk, kamu menyetujui penggunaan akun Google untuk
-            autentikasi. Kami tidak melihat atau menyimpan password-mu.
+            Dengan masuk, kamu menyetujui{" "}
+            <Link
+              href="/terms"
+              className="font-medium text-[var(--text)] underline-offset-2 hover:underline"
+            >
+              Syarat & Ketentuan
+            </Link>{" "}
+            serta{" "}
+            <Link
+              href="/privacy"
+              className="font-medium text-[var(--text)] underline-offset-2 hover:underline"
+            >
+              Kebijakan Privasi
+            </Link>{" "}
+            kami. Kami tidak melihat atau menyimpan password Google-mu.
           </p>
         </div>
       </section>

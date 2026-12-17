@@ -147,8 +147,16 @@ export default async function Home() {
         </section>
       </main>
 
-      <footer className="mx-auto max-w-5xl px-5 pb-10 text-center text-xs muted">
-        Dompetku · catatan keuangan harian yang ringan & cepat.
+      <footer className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-2 px-5 pb-10 text-xs muted sm:flex-row">
+        <span>Dompetku · catatan keuangan harian yang ringan & cepat.</span>
+        <div className="flex items-center gap-4">
+          <Link href="/privacy" className="hover:text-[var(--text)] hover:underline">
+            Kebijakan Privasi
+          </Link>
+          <Link href="/terms" className="hover:text-[var(--text)] hover:underline">
+            Syarat & Ketentuan
+          </Link>
+        </div>
       </footer>
     </div>
   );

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useWalletData } from "@/lib/wallet-store";
@@ -300,6 +301,16 @@ export default function ProfilePage() {
           </button>
         </form>
       </section>
+
+      <footer className="flex items-center justify-center gap-4 pt-1 text-xs muted">
+        <Link href="/privacy" className="hover:text-[var(--text)] hover:underline">
+          Kebijakan Privasi
+        </Link>
+        <span>·</span>
+        <Link href="/terms" className="hover:text-[var(--text)] hover:underline">
+          Syarat & Ketentuan
+        </Link>
+      </footer>
     </div>
   );
 }
