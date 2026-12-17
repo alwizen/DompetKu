@@ -4,7 +4,6 @@ import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import {
   formatIDR,
-  formatCompactIDR,
   formatGroupDate,
   todayISO,
   yesterdayISO,
@@ -256,24 +255,25 @@ export default function TransactionsPage() {
         </div>
       </header>
 
-      {/* Compact 3-column Summary Strip */}
-      <section className="card grid grid-cols-3 divide-x divide-[var(--border)] py-3 text-center">
-        <div className="px-2">
+      {/* Exact Summary Strip */}
+      <section className="card grid grid-cols-2 overflow-hidden sm:grid-cols-3 sm:divide-x sm:divide-[var(--border)]">
+        <div className="border-r border-[var(--border)] px-3 py-3 sm:border-r-0">
           <p className="text-[11px] muted">Masuk</p>
-          <p className="mt-0.5 truncate text-xs font-bold tabular text-[var(--income-text)] sm:text-sm">
-            {formatCompactIDR(income)}
+          <p className="mt-0.5 text-sm font-bold tabular text-[var(--income-text)]">
+            {formatIDR(income)}
           </p>
         </div>
-        <div className="px-2">
+        <div className="px-3 py-3">
           <p className="text-[11px] muted">Keluar</p>
-          <p className="mt-0.5 truncate text-xs font-bold tabular text-[var(--expense-text)] sm:text-sm">
-            {formatCompactIDR(expense)}
+          <p className="mt-0.5 text-sm font-bold tabular text-[var(--expense-text)]">
+            {formatIDR(expense)}
           </p>
         </div>
-        <div className="px-2">
+        <div className="col-span-2 flex items-center justify-between border-t border-[var(--border)] px-3 py-2.5 sm:col-span-1 sm:block sm:border-t-0 sm:py-3">
           <p className="text-[11px] muted">Selisih</p>
-          <p className="mt-0.5 truncate text-xs font-bold tabular sm:text-sm">
-            {formatCompactIDR(income - expense)}
+          <p className="text-sm font-bold tabular sm:mt-0.5">
+            {income - expense > 0 ? "+" : ""}
+            {formatIDR(income - expense)}
           </p>
         </div>
       </section>
